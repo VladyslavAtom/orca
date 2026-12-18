@@ -80,6 +80,8 @@ export type OpenAgentSendPopoverTargetModeArgs = {
 
 export type TaskPageData = {
   preselectedRepoId?: string
+  /** The preselected repo's host: its twins on other hosts stay out of the visit. */
+  preselectedRepoHostId?: ExecutionHostId
   prefilledName?: string
   taskSource?: TaskProvider
   openGitHubWorkItem?: GitHubWorkItem
@@ -203,7 +205,11 @@ export type UISliceCore = {
   newWorkspaceDraft: NewWorkspaceDraft | null
   openTaskPage: (
     data?: UISliceCore['taskPageData'],
-    options?: { recordTasksInteraction?: boolean }
+    options?: {
+      recordTasksInteraction?: boolean
+      /** The initiating window already applied its active project (or found none). */
+      activeProjectResolved?: boolean
+    }
   ) => void
   closeTaskPage: () => void
   openActivityPage: () => void

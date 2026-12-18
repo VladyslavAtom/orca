@@ -29,6 +29,7 @@ import {
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import { getTaskPageRepoSourceContext } from '../../lib/work-items/task-repo-source-context'
+import { selectTaskRepoRows } from '@/store/slices/ui/task-page-active-project'
 export function useTaskPageRepoSelection(model: TaskPageStoreBindingsModel) {
   const {
     settings,
@@ -91,8 +92,8 @@ export function useTaskPageRepoSelection(model: TaskPageStoreBindingsModel) {
     }
   }, [eligibleRepos, repoSelection, taskPickerRepos])
   const selectedRepos = useMemo(
-    () => eligibleRepos.filter((r) => repoSelection.has(r.id)),
-    [eligibleRepos, repoSelection]
+    () => selectTaskRepoRows(eligibleRepos, repoSelection, pageData),
+    [eligibleRepos, repoSelection, pageData]
   )
 
   // Reuse this provider-independent key while GitLab supplies no projectRef; adding one requires GitLab provider identity in the key.

@@ -27,9 +27,16 @@ export type MainWindowAutomationBotFilter = {
   readonly hostId: ExecutionHostId
 }
 
+/** Tasks repo scope resolved in the initiating window; null = that window had none. */
+export type MainWindowTaskRepoScope = {
+  readonly repoId: string
+  readonly hostId?: ExecutionHostId
+}
+
 export type OpenInMainWindowRequest = {
   readonly view: MainWindowAppView
   readonly settingsTarget?: unknown
+  readonly taskRepoScope?: MainWindowTaskRepoScope | null
   readonly automationRunNavigation?: MainWindowAutomationRunNavigation
   readonly automationBotFilter?: MainWindowAutomationBotFilter
 }
@@ -66,6 +73,20 @@ function parseAutomationBotFilter(raw: unknown): MainWindowAutomationBotFilter |
   return { workspaceId: raw.workspaceId, name: raw.name, hostId }
 }
 
+function parseTaskRepoScope(raw: unknown): MainWindowTaskRepoScope | null | undefined {
+  if (raw === null) {
+    return null
+  }
+  if (!isPlainObject(raw) || !isNonEmptyString(raw.repoId)) {
+    return undefined
+  }
+  if (raw.hostId === undefined) {
+    return { repoId: raw.repoId }
+  }
+  const hostId = parseExactHostId(raw.hostId)
+  return hostId ? { repoId: raw.repoId, hostId } : undefined
+}
+
 export function parseOpenInMainWindowRequest(raw: unknown): OpenInMainWindowRequest | null {
   if (!isPlainObject(raw) || !('view' in raw)) {
     return null
@@ -89,9 +110,15 @@ export function parseOpenInMainWindowRequest(raw: unknown): OpenInMainWindowRequ
   if (raw.automationBotFilter !== undefined && !automationBotFilter) {
     return null
   }
+  const taskRepoScope =
+    raw.taskRepoScope !== undefined ? parseTaskRepoScope(raw.taskRepoScope) : undefined
+  if (raw.taskRepoScope !== undefined && taskRepoScope === undefined) {
+    return null
+  }
   return {
     view,
     ...(settingsTarget !== undefined ? { settingsTarget } : {}),
+    ...(taskRepoScope !== undefined ? { taskRepoScope } : {}),
     ...(automationRunNavigation ? { automationRunNavigation } : {}),
     ...(automationBotFilter ? { automationBotFilter } : {})
   }
