@@ -1,3 +1,4 @@
+import type { ClaudeAccountBinding } from '../../../../shared/agent-accounts/claude/claude-account-binding'
 import { join } from 'node:path'
 import { isLegacyAgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
@@ -10,9 +11,10 @@ import { prepareClaudeLaunchAccount } from './claude-launch-account'
 export async function resolveClaudeStructuredLaunchHome(
   router: ClaudeProfileRouter | undefined,
   env: Record<string, string>,
-  recordHome: string
+  recordHome: string,
+  binding: ClaudeAccountBinding | null = null
 ): Promise<string> {
-  return (await prepareClaudeLaunchAccount(router, env, recordHome)).home
+  return (await prepareClaudeLaunchAccount(router, env, recordHome, false, binding)).home
 }
 
 /** Where the chat last ran; launches follow the selection, so it can differ from the record's home. */

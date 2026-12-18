@@ -10,5 +10,8 @@ export const CLAUDE_USER_CONFIG_DIR_ENV = 'ORCA_CLAUDE_USER_CONFIG_DIR'
 export const CLAUDE_PROFILE_MISSING_MESSAGE =
   "The selected Claude account's folder is missing. Sign in to it again or choose another account."
 
+export const CLAUDE_ACCOUNT_BINDING_GONE_MESSAGE =
+  'The Claude account this project or session is bound to is no longer in Orca. Choose another account in project settings or sign in to it again.'
+
 export const CLAUDE_PROFILE_SETUP_FAILED_MESSAGE =
   'The selected Claude account could not be set up. Try again or choose another account.'

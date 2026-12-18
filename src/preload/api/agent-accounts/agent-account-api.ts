@@ -80,6 +80,8 @@ export type ClaudeAccountsApi = {
     wslDistro?: string | null
   }) => Promise<ClaudeRateLimitAccountsState>
   /** This desktop's host moves the running Claude terminals its window doesn't hold. */
+  /** Pane keys whose Claude session is bound to a project or chosen account; switches skip them. */
+  pinnedPaneKeys?: (paneKeys: string[]) => Promise<string[]>
   moveUnheldRunningSessions?: (args: {
     change: ClaudeHostSelectionChange
     heldPtyIds: string[]

@@ -69,11 +69,11 @@ export class ClaudeProfileRouter {
   private readonly setups = new Map<string, Promise<ClaudeProfileSetupReport>>()
   private readonly removalLock = profileLifecycle.createAccountRemovalLock()
   private readonly homesCache: ClaudeProfileHomesCache
-  private env: NodeJS.ProcessEnv
-  private readonly envReady: Promise<unknown>
+  env: NodeJS.ProcessEnv
+  readonly envReady: Promise<unknown>
   private envResolved: boolean
   constructor(
-    private readonly args: {
+    readonly args: {
       getSettings: () => ClaudeProfileRouterSettings
       dataRoot: string
       userHome?: string
@@ -182,7 +182,7 @@ export class ClaudeProfileRouter {
     return true
   }
 
-  private setUpInBackground(profile: ClaudeProfileDescriptor): void {
+  setUpInBackground(profile: ClaudeProfileDescriptor): void {
     this.setUp(profile).catch((error: unknown) => {
       console.warn('[claude-profile] Account setup failed:', error)
     })
@@ -244,7 +244,7 @@ export class ClaudeProfileRouter {
     return readUserClaudeConfigDir(this.env)
   }
 
-  private describe(accountId: string): ClaudeProfileDescriptor {
+  describe(accountId: string): ClaudeProfileDescriptor {
     return describeClaudeProfile(this.args.dataRoot, accountId, {
       executionHostId: 'local',
       runtime: 'host'
@@ -252,7 +252,7 @@ export class ClaudeProfileRouter {
   }
 
   /** Reuse in-flight setup per account. */
-  private setUp(profile: ClaudeProfileDescriptor): Promise<ClaudeProfileSetupReport> {
+  setUp(profile: ClaudeProfileDescriptor): Promise<ClaudeProfileSetupReport> {
     const running = this.setups.get(profile.accountId)
     if (running) {
       return running

@@ -25,6 +25,8 @@ export const claudeAccountsApi = {
     runtime?: 'host' | 'wsl'
     wslDistro?: string | null
   }) => ipcRenderer.invoke('claudeAccounts:select', args),
+  pinnedPaneKeys: (paneKeys: string[]): Promise<string[]> =>
+    ipcRenderer.invoke('claudeAccounts:pinnedPaneKeys', paneKeys),
   moveUnheldRunningSessions: (args: {
     change: ClaudeHostSelectionChange
     heldPtyIds: string[]

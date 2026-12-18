@@ -1,4 +1,9 @@
 import { withClaudeProfileTerminalEnv } from '../../../claude-accounts/profiles/routing/claude-profile-installed-router'
+import {
+  recordClaudeSpawn,
+  resolveClaudeSpawnBinding,
+  withClaudeAccountNotice
+} from '../../../claude-accounts/sessions/claude-spawn-binding'
 import type { PtySpawnResult } from '../../../providers/pty/spawn-result'
 import { LocalPtyProvider } from '../../../providers/local-pty/local-pty-provider'
 import { isValidTerminalTabId } from '../../../../shared/workspace-layout/terminal-surfaces/terminal-tab-id'
@@ -108,11 +113,17 @@ export async function prepareRuntimePtySpawn(
   ctx.gitBashAvailable = target.gitBashAvailable
   ctx.wslHoldReadAnchor = target.wslHoldReadAnchor
   ctx.codexSelectionTarget = target.codexSelectionTarget
-  args.env = withClaudeProfileTerminalEnv(args.env, ctx.codexSelectionTarget)
+  const claudeSpawn = resolveClaudeSpawnBinding(args, ctx.codexSelectionTarget)
+  args.env = withClaudeProfileTerminalEnv(
+    withClaudeAccountNotice(args.env, claudeSpawn),
+    ctx.codexSelectionTarget,
+    claudeSpawn.resolved.binding
+  )
   ctx.claudeAuth =
     ctx.isClaudeLaunch && ctx.deps.prepareClaudeAuth
-      ? await ctx.deps.prepareClaudeAuth(ctx.codexSelectionTarget)
+      ? await ctx.deps.prepareClaudeAuth(ctx.codexSelectionTarget, claudeSpawn.resolved.binding)
       : null
+  recordClaudeSpawn(claudeSpawn, ctx.claudeAuth, ctx.codexSelectionTarget)
 
   ctx.shouldPersistHostSessionBinding = args.persistHostSessionBinding === true
   if (ctx.shouldPersistHostSessionBinding) {

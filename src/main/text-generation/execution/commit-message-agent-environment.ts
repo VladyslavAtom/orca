@@ -1,3 +1,8 @@
+import { resolveProjectRepoForPath } from '../../github/accounts/github-project-account'
+import {
+  normalizeClaudeAccountBinding,
+  type ClaudeAccountBinding
+} from '../../../shared/agent-accounts/claude/claude-account-binding'
 import type { ClaudeRuntimeAuthPreparation } from '../../claude-accounts/runtime-auth/runtime-auth-types'
 import { applyClaudeEnvPatch } from '../../claude-accounts/runtime-auth/environment'
 import { readShellStartupEnvVar } from '../../pty/shell-startup/shell-startup-env'
@@ -16,7 +21,8 @@ export type CommitMessageAgentEnvironmentResolvers = {
     target?: CommitMessageAgentRuntimeTarget
   ) => string | null | Promise<string | null>
   prepareForClaudeLaunch?: (
-    target?: CommitMessageAgentRuntimeTarget
+    target?: CommitMessageAgentRuntimeTarget,
+    binding?: ClaudeAccountBinding | null
   ) => Promise<ClaudeRuntimeAuthPreparation>
   /** The login-shell base env chats start from; a host-only source, never used for WSL. */
   resolveBaseEnvironment?: () => Promise<Record<string, string>>
@@ -25,6 +31,8 @@ export type CommitMessageAgentEnvironmentResolvers = {
 export type CommitMessageAgentRuntimeTarget = {
   runtime?: 'host' | 'wsl'
   wslDistro?: string | null
+  /** The checkout the text is for; a host Claude run uses its project's Claude account. */
+  projectPath?: string
 }
 
 function cloneProcessEnv(): Record<string, string> {
@@ -160,7 +168,14 @@ export async function prepareLocalCommitMessageAgentEnv(
     }
 
     if (agentId === 'claude' && resolvers.prepareForClaudeLaunch) {
-      const preparation = await resolvers.prepareForClaudeLaunch(target)
+      const project =
+        target.runtime !== 'wsl' && target.projectPath
+          ? resolveProjectRepoForPath({ repoPath: target.projectPath })
+          : null
+      const preparation = await resolvers.prepareForClaudeLaunch(
+        target,
+        normalizeClaudeAccountBinding(project?.claudeAccount)
+      )
       const env = applyClaudeEnvPatch({ ...base }, preparation.envPatch)
       return { ok: true, env }
     }

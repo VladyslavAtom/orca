@@ -38,6 +38,7 @@ if ! typeset -f claude >/dev/null 2>&1 && [[ -n "\${__orca_claude_binary:-}" && 
   }
   function claude {
     local __orca_claude_home __orca_claude_pointer="\${ORCA_CLAUDE_PROFILE_POINTER:-}" __orca_claude_plugins
+    if [ -n "\${ORCA_CLAUDE_ACCOUNT_NOTICE:-}" ]; then printf '%s\n' "$ORCA_CLAUDE_ACCOUNT_NOTICE" >&2; unset ORCA_CLAUDE_ACCOUNT_NOTICE; fi
     if [[ "\${${ORCA_IMAGE_PROTOCOL_ENV}:-}" == '${ORCA_IMAGE_PROTOCOL_VALUE}' && -z "\${CLAUDE_CODE_FORCE_TERMINAL_IMAGES+x}" ]]; then
       local -x CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1
     fi
@@ -62,7 +63,7 @@ if ! typeset -f claude >/dev/null 2>&1 && [[ -n "\${__orca_claude_binary:-}" && 
     if [ -z "$__orca_claude_home" ]; then
       ( unset CLAUDE_CONFIG_DIR ORCA_CLAUDE_INJECTED_CONFIG_DIR; unset -f claude; exec claude "$@" ); return
     fi
-    case "$__orca_claude_home" in /*|[A-Za-z]:*) ;; *) return 1 ;; esac
+    case "$__orca_claude_home" in /*|[A-Za-z]:*) ;; *) printf '%s\n' "$__orca_claude_home" >&2; return 1 ;; esac
     [ -d "$__orca_claude_home" ] || mkdir -p -m 700 -- "$__orca_claude_home" 2>/dev/null
     ( case "\${OSTYPE:-}" in msys*|cygwin*) [ -z "\${ZSH_VERSION:-}" ] || setopt posix_builtins
         command unset CLAUDE_CODE_OAUTH_TOKEN 2>/dev/null &&
@@ -94,6 +95,7 @@ if test "$__orca_claude_type" = file; and begin; test -n "$ORCA_CLAUDE_PROFILE_P
     if test -n "$CLAUDE_CODE_PLUGIN_DIRS"; echo "$CLAUDE_CODE_PLUGIN_DIRS$sep$plugin"; else; echo "$plugin"; end
   end
   function claude
+    if test -n "$ORCA_CLAUDE_ACCOUNT_NOTICE"; printf '%s\n' "$ORCA_CLAUDE_ACCOUNT_NOTICE" >&2; set -e ORCA_CLAUDE_ACCOUNT_NOTICE; end
     test "$${ORCA_IMAGE_PROTOCOL_ENV}" = '${ORCA_IMAGE_PROTOCOL_VALUE}'; and not set -q CLAUDE_CODE_FORCE_TERMINAL_IMAGES; and set -lx CLAUDE_CODE_FORCE_TERMINAL_IMAGES 1
     if test -z "$ORCA_CLAUDE_PROFILE_POINTER"
       set -l plugins (__orca_claude_hook_plugin "$CLAUDE_CONFIG_DIR")
@@ -122,6 +124,7 @@ if test "$__orca_claude_type" = file; and begin; test -n "$ORCA_CLAUDE_PROFILE_P
       return $status
     end
     if not string match -qr '^(/|[A-Za-z]:)' -- "$profile"
+      printf '%s\n' "$profile" >&2
       return 1
     end
     test -d "$profile"; or mkdir -p -m 700 -- "$profile" 2>/dev/null

@@ -47,6 +47,7 @@ import { createStoreNativeSettingsProjection } from '../core-desktop/native-sett
 import { followNativeSettingChanges } from './native-setting-subscriptions'
 import { updateGpuAccelerationAboutPanel } from './gpu-recovery/gpu-lifecycle'
 import { agentHookServer } from '../agent-hooks/server/agent-hook-server'
+import { getClaudeSessionAccountRecords } from '../claude-accounts/sessions/claude-launch-binding'
 import { isAgentStatusHooksEnabled } from '../../shared/agent-hook-listener/configuration/agent-status-hooks-setting'
 import { reportProfileStateWriteFailure } from './profile-startup/profile-state-write-failure'
 import { reportProfileStateSaveDelay } from './profile-startup/profile-state-save-delay'
@@ -290,6 +291,10 @@ export async function initializeReadyFoundation(): Promise<void> {
       }
     }
   })
+  // A conversation keeps the Claude account its pane launched on, across resumes and relaunches.
+  agentHookServer.subscribeProviderSessionChanges((sessions) =>
+    getClaudeSessionAccountRecords()?.linkConversations(sessions)
+  )
   applyAppIcon(nativeSettings.getSettings().appIcon)
   await prepareFirstRunEducationState(store, {
     isDev: !app.isPackaged,

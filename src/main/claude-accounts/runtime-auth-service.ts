@@ -15,6 +15,8 @@ import {
 import { ClaudeObservedConfigDirs } from './profiles/routing/claude-observed-config-dirs'
 import type { ClaudeAccountSelectionTarget } from './selection/runtime-selection'
 import type { ClaudeRuntimeAuthPreparation } from './runtime-auth/runtime-auth-types'
+import type { ClaudeAccountBinding } from '../../shared/agent-accounts/claude/claude-account-binding'
+import { prepareBoundClaudeLaunch } from './profiles/routing/claude-profile-bound-routing'
 
 /** `readPath` exposes a guest configDir to the host through UNC on WSL. */
 export type ClaudeAccountFolder = { configDir: string; readPath: string }
@@ -44,11 +46,16 @@ export class ClaudeRuntimeAuthService {
     })
   }
 
+  /** `binding` (project or session) applies to host launches only; WSL keeps its own selection. */
   prepareForClaudeLaunch(
-    target?: ClaudeAccountSelectionTarget
+    target?: ClaudeAccountSelectionTarget,
+    binding?: ClaudeAccountBinding | null
   ): Promise<ClaudeRuntimeAuthPreparation> {
     const wsl = this.wslRouteFor(target)
-    return wsl ? wsl.router.prepareLaunch(wsl.distro) : this.router.prepareLaunch()
+    if (wsl) {
+      return wsl.router.prepareLaunch(wsl.distro)
+    }
+    return binding ? prepareBoundClaudeLaunch(this.router, binding) : this.router.prepareLaunch()
   }
 
   async prepareForRateLimitFetch(

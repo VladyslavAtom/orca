@@ -4,6 +4,7 @@ import { normalizeRepoSourceControlAiOverrides } from '../../source-control/ai/s
 import { normalizeRepoBadgeColor } from '../../repository/appearance/repo-badge-color'
 import { sanitizeRepoIcon } from '../../repository/appearance/repo-icon'
 import { normalizeGhAccountBinding } from '../../github/accounts/account-binding'
+import { normalizeClaudeAccountBinding } from '../../agent-accounts/claude/claude-account-binding'
 import { normalizeJiraProjectReference } from '../../jira/jira-project-reference'
 import {
   normalizeCustomWorktreeVisibilitySources,
@@ -83,6 +84,18 @@ export function createRepoUpdateSchema<T extends Readonly<Record<string, z.ZodTy
           }
           // Why: malformed bindings must omit the key (IPC deletes); never clear via undefined.
           return normalizeGhAccountBinding(value) ?? undefined
+        }),
+      claudeAccount: z
+        .unknown()
+        .optional()
+        .transform((value) => {
+          if (value === undefined) {
+            return undefined
+          }
+          if (value === null) {
+            return null
+          }
+          return normalizeClaudeAccountBinding(value) ?? undefined
         }),
       forkSyncMode: z.enum(['ask', 'safe-auto', 'off']).optional(),
       agentWorkspaceTrust: z.enum(['pre-trust', 'agent-asks']).optional(),

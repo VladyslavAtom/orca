@@ -1,6 +1,7 @@
 /** Find sessions affected by account selection; resume preserves the session while launch reads the newly selected account folder. */
 import { useAppStore } from '@/store/index'
 import { makePaneKey } from '../../../../../../shared/workspace-layout/stable-pane-id'
+import { getRepoIdFromWorktreeId } from '../../../../../../shared/worktree/id'
 import { normalizeCodexAccountSelectionTarget } from '../../../../../../shared/agent-accounts/codex/codex-selection-lane'
 import type { CodexAccountSelectionTarget } from '../../../../../../shared/agent-accounts/codex/codex-selection-lane'
 import { resolveAgentAccountRestartResumeStartup } from '../agent-account-restart-startup'
@@ -144,6 +145,28 @@ function scanPane(
       }
 }
 
+async function pinnedClaudePaneKeys(
+  state: ReturnType<typeof useAppStore.getState>,
+  panes: readonly LocalClaudePane[]
+): Promise<Set<string>> {
+  const pinned = new Set<string>()
+  const unknown: string[] = []
+  for (const pane of panes) {
+    const key = makePaneKey(pane.tabId, pane.leafId)
+    const repoId = getRepoIdFromWorktreeId(pane.worktreeId)
+    if (state.repos.some((repo) => repo.id === repoId && repo.claudeAccount)) {
+      pinned.add(key)
+    } else {
+      unknown.push(key)
+    }
+  }
+  if (unknown.length > 0) {
+    const recorded = await window.api.claudeAccounts.pinnedPaneKeys?.(unknown).catch(() => [])
+    recorded?.forEach((key) => pinned.add(key))
+  }
+  return pinned
+}
+
 function toCandidate(pane: LocalClaudePane): ClaudeSessionMoveCandidate {
   return { ptyId: pane.ptyId, worktreeId: pane.worktreeId, tabId: pane.tabId, leafId: pane.leafId }
 }
@@ -177,7 +200,13 @@ export async function findClaudeSwitchSessions(args: {
     toAccountId: args.toAccountId,
     hooksEnabled: isAgentStatusHooksEnabledForAgent(state.settings, 'claude')
   }
-  const scanned = [...localClaudePanes(state, args.owner, args.target)].flatMap((pane) => {
+  const panes = [...localClaudePanes(state, args.owner, args.target)]
+  const pinned = await pinnedClaudePaneKeys(state, panes)
+  const scanned = panes.flatMap((pane) => {
+    // Sessions bound to a project or chosen account stay on it.
+    if (pinned.has(makePaneKey(pane.tabId, pane.leafId))) {
+      return []
+    }
     const row = scanPane(pane, scanArgs)
     return row ? [row] : []
   })

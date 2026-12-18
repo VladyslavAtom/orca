@@ -9,6 +9,7 @@ import type {
 import type { RuntimePtyWorktreeRecord } from '../../terminal/records/runtime-terminal-state-records'
 import type { OrcaRuntimeWithRestartAgentPaneInPlace } from './restart-agent-pane-in-place'
 import { AutomaticPaneHolderStore } from './automatic-pane-holders'
+import { recordClaudeGlobalMove } from './claude-pinned-automatic-panes'
 
 export type AutomaticPaneMoveDeps = {
   isSwitchingEnabled: () => boolean
@@ -114,6 +115,9 @@ export class AutomaticPaneMover {
           : undefined
       if (!canMoveNow()) {
         return { moved: false, reason: 'superseded' }
+      }
+      if (pane.agent === 'claude' && pane.session) {
+        recordClaudeGlobalMove(pane.paneKey, pane.session.id, target ?? null)
       }
       const result = await this.deps.restartAgentPaneInPlace(
         pane.pty.ptyId,

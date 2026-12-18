@@ -8,6 +8,10 @@ import {
   normalizeGhAccountBinding,
   type GhAccountBinding
 } from '../../../shared/github/accounts/account-binding'
+import {
+  normalizeClaudeAccountBinding,
+  type ClaudeAccountBinding
+} from '../../../shared/agent-accounts/claude/claude-account-binding'
 import { normalizeJiraProjectReference } from '../../../shared/jira/jira-project-reference'
 
 import { sanitizeAgentWorkspaceTrustDecision } from '../../../shared/agent-launch/permissions/agent-workspace-trust-decision'
@@ -88,6 +92,7 @@ export function sanitizeRepoUpdatesForPersistence<
     >
   > & {
     ghAccount?: GhAccountBinding | null
+    claudeAccount?: ClaudeAccountBinding | null
     browserProfileId?: string | null
   }
 >(updates: T): T {
@@ -181,6 +186,14 @@ export function sanitizeRepoUpdatesForPersistence<
       delete sanitized.ghAccount
     } else {
       sanitized.ghAccount = ghAccount
+    }
+  }
+  if ('claudeAccount' in sanitized && sanitized.claudeAccount != null) {
+    const claudeAccount = normalizeClaudeAccountBinding(sanitized.claudeAccount)
+    if (!claudeAccount) {
+      delete sanitized.claudeAccount
+    } else {
+      sanitized.claudeAccount = claudeAccount
     }
   }
   if ('customWorktreeVisibilitySources' in sanitized) {

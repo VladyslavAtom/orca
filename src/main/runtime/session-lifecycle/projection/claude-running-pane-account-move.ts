@@ -1,3 +1,4 @@
+import { recordClaudeMoveToSelected, unpinnedClaudePane } from './claude-pinned-automatic-panes'
 import { OrcaRuntimeWithRestartAgentPaneInPlace } from './restart-agent-pane-in-place'
 import { HEADLESS_RUNTIME_WINDOW_ID } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { isRemoteRuntimePtyId } from '../../../../shared/remote-runtime/remote-runtime-pty-id'
@@ -131,7 +132,7 @@ export abstract class OrcaRuntimeWithClaudeRunningPaneAccountMove extends OrcaRu
     const canRestartPtyIds = new Set<string>()
     let notMoved = 0
     let canRestart = 0
-    for (const pane of panes) {
+    for (const pane of panes.filter(unpinnedClaudePane)) {
       if (onlyPtyIds && !onlyPtyIds.has(pane.pty.ptyId)) {
         continue
       }
@@ -300,6 +301,7 @@ export abstract class OrcaRuntimeWithClaudeRunningPaneAccountMove extends OrcaRu
     for (let attempt = 0; attempt < 3; attempt += 1) {
       const epoch = this.claudeSelectionEpoch
       const restarting = ptyId
+      recordClaudeMoveToSelected(paneKey, session.id, this.accounts.getClaudeAccountsSnapshot())
       const result = await this.restartAgentPaneInPlace(
         restarting,
         { agent: 'claude', providerSession: session },

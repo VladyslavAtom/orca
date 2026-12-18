@@ -1,3 +1,4 @@
+import { isClaudePanePinned } from '../../claude-accounts/sessions/claude-launch-binding'
 import { ipcMain } from 'electron'
 import type { ClaudeAccountService } from '../../claude-accounts/service'
 import type { ClaudeAccountSelectionTarget } from '../../claude-accounts/selection/runtime-selection'
@@ -18,6 +19,11 @@ export function registerClaudeAccountIpcHandlers(
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
   ipc.handle('claudeAccounts:list', () => claudeAccounts.listAccountsAsync())
+  ipc.handle('claudeAccounts:pinnedPaneKeys', (_event, paneKeys: unknown) =>
+    Array.isArray(paneKeys)
+      ? paneKeys.filter((key): key is string => typeof key === 'string' && isClaudePanePinned(key))
+      : []
+  )
   ipc.handle(
     'claudeAccounts:add',
     (_event, args?: ClaudeAccountSelectionTarget & { copyLink?: boolean }) =>

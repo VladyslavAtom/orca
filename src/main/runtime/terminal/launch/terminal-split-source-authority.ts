@@ -1,3 +1,8 @@
+import { resolveClaudeLaunchBinding } from '../../../claude-accounts/sessions/claude-launch-binding'
+import {
+  CLAUDE_ACCOUNT_PIN_ENV,
+  parseClaudeAccountPin
+} from '../../../../shared/agent-accounts/claude/claude-account-binding'
 import type { TerminalIdentityReadContext } from '../query/terminal-identity-read-context'
 import { OrcaRuntimeWithSplitPaneInMain } from './terminal-split-in-main'
 import { resolveTerminalSessionWorktreeId } from '../../workspaces/catalog/runtime-worktree-path-identity'
@@ -150,7 +155,8 @@ export abstract class OrcaRuntimeWithResolveTerminalSplitSourceAuthority extends
     return await this.prepareClaudeAgentTeamsLeaderForHandle({
       handle,
       baseEnv: args.baseEnv,
-      prepareAuth: args.prepareAuth
+      prepareAuth: args.prepareAuth,
+      paneKey: args.paneKey
     })
   }
 
@@ -158,12 +164,22 @@ export abstract class OrcaRuntimeWithResolveTerminalSplitSourceAuthority extends
     handle: string
     baseEnv?: Record<string, string>
     prepareAuth?: boolean
+    paneKey?: string
   }): Promise<{ env: Record<string, string>; envToDelete?: string[] }> {
     const baseEnv = {
       ...process.env,
       ...args.baseEnv
     }
-    const auth = args.prepareAuth && this.prepareClaudeAuth ? await this.prepareClaudeAuth() : null
+    // The leader runs on its pane's account: session pin, then the pane's project.
+    const binding = resolveClaudeLaunchBinding({
+      worktreeId: this.getTerminalWorktreeIdForHandle(args.handle) ?? undefined,
+      paneKey: args.paneKey,
+      pin: parseClaudeAccountPin(args.baseEnv?.[CLAUDE_ACCOUNT_PIN_ENV])
+    }).binding
+    const auth =
+      args.prepareAuth && this.prepareClaudeAuth
+        ? await this.prepareClaudeAuth(undefined, binding)
+        : null
     if (auth) {
       applyClaudeEnvPatch(baseEnv, auth.envPatch)
     }

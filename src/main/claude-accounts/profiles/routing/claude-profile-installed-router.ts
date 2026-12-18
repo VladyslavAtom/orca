@@ -5,6 +5,8 @@ import type { ClaudeProfileRouter } from './claude-profile-router'
 import type { ClaudeWslProfileRouter } from '../wsl/claude-profile-wsl-router'
 import type { ClaudeAccountSelectionTarget } from '../../selection/runtime-selection'
 import type { ClaudeObservedConfigDirs } from './claude-observed-config-dirs'
+import type { ClaudeAccountBinding } from '../../../../shared/agent-accounts/claude/claude-account-binding'
+import { boundClaudeTerminalEnv } from './claude-profile-bound-routing'
 
 let installed: ClaudeProfileRouter | undefined
 
@@ -39,9 +41,13 @@ export function getClaudeWslProfileRouter(): ClaudeWslProfileRouter | undefined 
 
 export function withClaudeProfileTerminalEnv<Env extends Record<string, string> | undefined>(
   env: Env,
-  target: ClaudeAccountSelectionTarget
+  target: ClaudeAccountSelectionTarget,
+  binding?: ClaudeAccountBinding | null
 ): Env | Record<string, string> {
-  const profileEnv = installed?.terminalEnv(target)
+  const profileEnv =
+    installed && binding && target.runtime !== 'wsl'
+      ? boundClaudeTerminalEnv(installed, binding)
+      : installed?.terminalEnv(target)
   return profileEnv ? { ...env, ...profileEnv } : env
 }
 

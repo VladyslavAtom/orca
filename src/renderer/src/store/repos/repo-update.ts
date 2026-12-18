@@ -205,6 +205,7 @@ export function createRepoUpdateActions(
                 externalWorktreeDiscoverySuppressedAt,
                 hiddenAt,
                 ghAccount,
+                claudeAccount,
                 externalWorktreeVisibility,
                 agentWorktreeVisibility,
                 workspaceCleanupPolicy,
@@ -253,6 +254,12 @@ export function createRepoUpdateActions(
                 mergedRepo = repoWithoutGhAccount
               } else if (ghAccount !== undefined) {
                 mergedRepo = { ...mergedRepo, ghAccount }
+              }
+              if (claudeAccount === null) {
+                const { claudeAccount: _claudeAccount, ...repoWithoutClaudeAccount } = mergedRepo
+                mergedRepo = repoWithoutClaudeAccount
+              } else if (claudeAccount !== undefined) {
+                mergedRepo = { ...mergedRepo, claudeAccount }
               }
               if (workspaceCleanupPolicy === null) {
                 const { workspaceCleanupPolicy: _policy, ...repoWithoutCleanupPolicy } = mergedRepo

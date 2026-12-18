@@ -43,6 +43,25 @@ function pathKey(path: string, distro?: string): string {
 
 /** A recognized unbound project differs from a path with no known owner. */
 export function resolveGitHubProjectAccount(context: GitHubRepoContext) {
+  const matches = matchProjectRepos(context)
+  return matches === null
+    ? null
+    : matches.length === 1
+      ? { ghAccount: normalizeGhAccountBinding(matches[0].ghAccount) ?? undefined }
+      : null
+}
+
+/** The one project that owns a path (its checkout or one of its worktrees), or null. */
+export function resolveProjectRepoForPath(
+  context: Pick<GitHubRepoContext, 'repoPath' | 'connectionId' | 'wslDistro'>
+): Repo | null {
+  const matches = matchProjectRepos(context)
+  return matches?.length === 1 ? matches[0] : null
+}
+
+function matchProjectRepos(
+  context: Pick<GitHubRepoContext, 'repoPath' | 'connectionId' | 'wslDistro'>
+): Repo[] | null {
   if (!source) {
     return null
   }
@@ -86,9 +105,7 @@ export function resolveGitHubProjectAccount(context: GitHubRepoContext) {
     }
     matches = repos.filter((repo) => owners.has(repo.id))
   }
-  return matches.length === 1
-    ? { ghAccount: normalizeGhAccountBinding(matches[0].ghAccount) ?? undefined }
-    : null
+  return matches
 }
 
 /** Policy observes project ownership changes without resolving every workspace's account. */
