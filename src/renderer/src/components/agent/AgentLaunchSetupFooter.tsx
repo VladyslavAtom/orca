@@ -23,6 +23,10 @@ import {
   type AgentPickerSurface
 } from '../../../../shared/agent-launch/picker/agent-launch-picker'
 import { formatKeybinding } from '../../../../shared/keybindings/formatting'
+import {
+  ClaudeLaunchAccountRow,
+  type ClaudeLaunchAccountPanel
+} from './launch-account/ClaudeLaunchAccountRow'
 
 const AgentLaunchPromptComposer = lazy(() =>
   import('./AgentLaunchPromptComposer').then((m) => ({ default: m.AgentLaunchPromptComposer }))
@@ -106,9 +110,12 @@ export function AgentLaunchSetupFooter({
   ref,
   disabled,
   terminalBlocked,
-  onLaunch
+  onLaunch,
+  account
 }: {
   entry: AgentPickerEntry
+  /** The launch panel, for its Claude account row. */
+  account?: ClaudeLaunchAccountPanel
   ref?: Ref<AgentLaunchSetupFooterHandle>
   disabled?: boolean
   terminalBlocked?: boolean
@@ -143,6 +150,7 @@ export function AgentLaunchSetupFooter({
   useImperativeHandle(ref, () => ({ launch }))
   return (
     <>
+      {account ? <ClaudeLaunchAccountRow panel={account} /> : null}
       <div
         className="border-t border-border px-3 pt-3 pb-2"
         onKeyDownCapture={(event) => {

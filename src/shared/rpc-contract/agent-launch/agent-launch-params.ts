@@ -16,6 +16,7 @@ import { LaunchSourceParam } from './launch-source-param'
 import { TerminalTabIdParam } from '../terminal/agent-session-params'
 import { SessionId } from '../structured-agent-session/structured-agent-session-identifiers'
 import { AgentLaunchAccountEnv } from '../../agent-launch/startup/agent-launch-account-env'
+import { parseClaudeAccountPin } from '../../agent-accounts/claude/claude-account-binding'
 
 const LaunchAgent = lazyZodSchema(() =>
   z.custom<TuiAgent>(isTuiAgent, { message: 'Unknown TUI agent' })
@@ -108,6 +109,12 @@ export const AgentLaunch = lazyZodSchema(() =>
     /** Desktop-prepared Claude/Codex home for WSL orcad without account services. Terminal-only; chat warns and
      * keeps its host home. Optional forever, outside replay identity; old hosts strip it and use their default. */
     accountEnv: AgentLaunchAccountEnv.optional(),
+    /** Claude account picked for this terminal launch (account id or `system-default`); it outranks the
+     *  project's and the global account for this session only. Outside replay identity. */
+    claudeAccount: z
+      .string()
+      .refine((value) => parseClaudeAccountPin(value) !== null, 'Malformed Claude account')
+      .optional(),
     /** Forward the launching user’s chat default when host settings belong to someone else (e.g. relayed phone).
      * Explicit surface overrides it; feasibility still decides. Outside replay identity; old hosts use their own default. */
     nativeChatDefault: z.boolean().optional(),

@@ -30219,7 +30219,15 @@
     "openAsTerminal": "Open as terminal",
     "openIn": "Open in",
     "surfaceChat": "Chat",
-    "surfaceTerminal": "Terminal"
+    "surfaceTerminal": "Terminal",
+    "claudeAccount": {
+      "systemDefault": "System default",
+      "global": "global: {{name}}",
+      "removed": "removed account",
+      "label": "Account",
+      "project": "Project default ({{name}})",
+      "terminalOnly": "A Claude account picked for one session applies to terminal sessions on this computer. Set the project’s Claude account to use it in chats."
+    }
   },
   "automations": {
     "externalManagers": {

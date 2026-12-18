@@ -102,6 +102,7 @@ export function useTabAgentMenuLaunch({
               pickerEntry
             )
           : {}),
+        ...(draft?.claudeAccount ? { claudeAccount: draft.claudeAccount } : {}),
         worktreeId,
         groupId,
         // A caller's prompt (notes) owns the launch; otherwise the picker panel's typed one.

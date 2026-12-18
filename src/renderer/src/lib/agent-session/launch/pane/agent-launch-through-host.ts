@@ -31,6 +31,7 @@ export type HostAgentLaunchArgs = {
   activate?: boolean
   viewMode?: Tab['viewMode']
   suppressStartupUpdatePrompt?: boolean
+  claudeAccount?: string
 }
 
 function stringSessionOptions(options: Record<string, SessionOptionValue> | undefined): {
@@ -48,7 +49,8 @@ function launchParams(args: HostAgentLaunchArgs) {
     ...(args.agentArgs !== undefined ? { agentArgs: args.agentArgs } : {}),
     ...(args.cwd ? { cwd: args.cwd } : {}),
     ...stringSessionOptions(args.sessionOptions),
-    ...(args.launchSource ? { launchSource: args.launchSource } : {})
+    ...(args.launchSource ? { launchSource: args.launchSource } : {}),
+    ...(args.agent === 'claude' && args.claudeAccount ? { claudeAccount: args.claudeAccount } : {})
   }
 }
 

@@ -33,6 +33,7 @@ import '@/lib/agent-session/launch/routing/agent-launch-route-input'
 import { workspaceKindForWorktreeId } from '../../../../../../shared/agent-launch/contracts/workspace-launch-kind'
 import { launchOnceHostAnswered, routeNewTabLaunch } from './launch-agent-in-new-tab-host-agents'
 import type { AgentTabLaunchOutcome } from './launch-agent-in-new-tab-host-agents'
+import { claudePinRefusal, withClaudePinEnv } from './launch-agent-claude-pin'
 
 /**
  * Create a new terminal tab and queue the agent's launch command, optionally
@@ -114,6 +115,10 @@ function openAgentInNewTab(
     )
   }
   const { plan } = route
+  const pinRefusal = claudePinRefusal(store, args, plan?.route === 'structured-native-chat')
+  if (pinRefusal) {
+    return refuseAgentTabLaunch(args, pinRefusal, () => toast.error(pinRefusal), notifyFailure)
+  }
   if (plan?.route === 'structured-native-chat') {
     const structured = launchStructuredAgentFromNewTab({
       plan,
@@ -230,6 +235,7 @@ function openAgentInNewTab(
       prompt: trimmedPrompt,
       ...(agentArgs !== undefined ? { agentArgs } : {}),
       ...(sessionOptions ? { sessionOptions } : {}),
+      ...(args.claudeAccount ? { claudeAccount: args.claudeAccount } : {}),
       ...(initialCwd?.trim() ? { cwd: initialCwd } : {}),
       ...(trustWorktreeId ? { trustWorktreeId } : {}),
       launchSource: launchSource ?? 'tab_bar_quick_launch',
@@ -257,7 +263,7 @@ function openAgentInNewTab(
     pendingStartup: {
       ...(trustWorktreeId ? { trustWorktreeId } : {}),
       command: startupPlan.launchCommand,
-      ...(startupPlan.env ? { env: startupPlan.env } : {}),
+      ...withClaudePinEnv(startupPlan.env, agent, args.claudeAccount),
       launchConfig: startupPlan.launchConfig,
       launchAgent: agent,
       ...(startupPlan.sessionOptions ? { launchSessionOptions: startupPlan.sessionOptions } : {}),

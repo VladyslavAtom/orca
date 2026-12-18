@@ -393,6 +393,7 @@ export function AgentLaunchSetupPanel(props: AgentLaunchSetupPanelProps) {
           ) : null}
           <AgentLaunchSetupFooter
             ref={footer}
+            account={props}
             entry={entry}
             terminalBlocked={props.terminalBlocked}
             disabled={disabled}
