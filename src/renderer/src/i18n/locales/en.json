@@ -30233,7 +30233,7 @@
       "removed": "removed account",
       "label": "Account",
       "project": "Project default ({{name}})",
-      "terminalOnly": "A Claude account picked for one session applies to terminal sessions on this computer. Set the project’s Claude account to use it in chats."
+      "localOnly": "A Claude account picked for one session applies only to sessions on this computer."
     }
   },
   "automations": {

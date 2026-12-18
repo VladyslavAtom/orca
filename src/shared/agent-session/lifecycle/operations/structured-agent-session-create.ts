@@ -33,6 +33,8 @@ export type StructuredAgentSessionCreateParams = {
   options?: Readonly<Record<string, string>>
   /** Sent only to a host advertising `AGENT_SESSION_CREATE_TAB_PLACEMENT_RUNTIME_CAPABILITY`. */
   tabPlacement?: { groupId?: string; afterTabId?: string }
+  /** Claude launch-time account pick (`claudeAccountPinValue`); outside the fingerprint, local host only. */
+  claudeAccount?: string
 }
 
 export type StructuredAgentSessionFirstMessage = {

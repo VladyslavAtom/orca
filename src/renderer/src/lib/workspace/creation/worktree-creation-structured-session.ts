@@ -186,7 +186,10 @@ export async function launchStructuredWorktreeSession(
       plan,
       hooks: { signal: abandoned.signal },
       declinedTerminal: { agentArgs: request.launchInputs?.agentArgs },
-      target: { worktreeId: args.worktreeId },
+      target: {
+        worktreeId: args.worktreeId,
+        ...(request.claudeAccount ? { claudeAccount: request.claudeAccount } : {})
+      },
       activate: handoff ? true : args.shouldActivateOnCompletion,
       ...(args.shouldActivateOnCompletion
         ? {}

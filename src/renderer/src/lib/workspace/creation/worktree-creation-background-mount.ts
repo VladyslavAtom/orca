@@ -169,6 +169,7 @@ export async function openLayoutRefusedWorktreeTerminalFallback(args: {
   const fallback = launchAgentInNewTabWithOutcome({
     agent: args.agent,
     ...args.request.launchInputs,
+    ...(args.request.claudeAccount ? { claudeAccount: args.request.claudeAccount } : {}),
     worktreeId: args.worktreeId,
     prompt: args.prompt,
     promptDelivery: args.promptDelivery,

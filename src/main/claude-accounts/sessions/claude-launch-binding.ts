@@ -193,6 +193,11 @@ export function recordClaudeChatLaunch(
   source.records.recordChat(chatSessionId, binding, resolved.source)
 }
 
+/** A launch-time pick for a new chat; recorded before create so its first spawn and every resume use it. */
+export function recordClaudeChatPin(chatSessionId: string, pin: ClaudeAccountBinding): void {
+  source?.records.recordChat(chatSessionId, pin, 'pin')
+}
+
 /** Host chats only: WSL and remote chats keep their host's own selection. */
 export function claudeChatAccountBinding(record: {
   sessionId: string

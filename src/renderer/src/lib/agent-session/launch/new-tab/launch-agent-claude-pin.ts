@@ -5,11 +5,10 @@ import type { useAppStore } from '@/store/index'
 import { CLAUDE_ACCOUNT_PIN_ENV } from '../../../../../../shared/agent-accounts/claude/claude-account-binding'
 import type { LaunchAgentInNewTabArgs } from './launch-agent-in-new-tab-args'
 
-/** A chosen account must never quietly become another: only local terminals take a per-session pick. */
+/** A chosen account must never quietly become another: remote hosts keep their own selection. */
 export function claudePinRefusal(
   store: ReturnType<typeof useAppStore.getState>,
-  args: Pick<LaunchAgentInNewTabArgs, 'agent' | 'claudeAccount' | 'worktreeId'>,
-  chat: boolean
+  args: Pick<LaunchAgentInNewTabArgs, 'agent' | 'claudeAccount' | 'worktreeId'>
 ): string | null {
   if (args.agent !== 'claude' || !args.claudeAccount) {
     return null
@@ -17,10 +16,10 @@ export function claudePinRefusal(
   const remote = isWebRuntimeSessionActive(
     runtimeEnvironmentIdOrLocalUnlessTwin(store, args.worktreeId)
   )
-  return chat || remote
+  return remote
     ? translate(
-        'agentPicker.claudeAccount.terminalOnly',
-        'A Claude account picked for one session applies to terminal sessions on this computer. Set the project’s Claude account to use it in chats.'
+        'agentPicker.claudeAccount.localOnly',
+        'A Claude account picked for one session applies only to sessions on this computer.'
       )
     : null
 }

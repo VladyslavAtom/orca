@@ -1,3 +1,4 @@
+import { ClaudeLaunchAccountScope } from '@/components/agent/launch-account/ClaudeLaunchAccountRow'
 import React from 'react'
 import { useAppStore } from '@/store/index'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
@@ -320,13 +321,15 @@ export default function NewWorkspaceComposerCard(
           repoId={repoId}
           executionHostId={selectedRepoExecutionHostId}
         />
-        <NewWorkspaceComposerAgentSection
-          {...props}
-          createDisabled={props.createDisabled || sparseHasUnsavedChanges}
-          setupFailed={Boolean(
-            import.meta.env.DEV && setupControlsEnabled && setupConfig && props.setupFailure
-          )}
-        />
+        <ClaudeLaunchAccountScope.Provider value={repoId}>
+          <NewWorkspaceComposerAgentSection
+            {...props}
+            createDisabled={props.createDisabled || sparseHasUnsavedChanges}
+            setupFailed={Boolean(
+              import.meta.env.DEV && setupControlsEnabled && setupConfig && props.setupFailure
+            )}
+          />
+        </ClaudeLaunchAccountScope.Provider>
         <NewWorkspaceComposerAdvancedSection
           {...props}
           onSparseDraftStateChange={setSparseDraftState}

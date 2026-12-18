@@ -34,6 +34,8 @@ import {
   prepareStructuredAgentSessionCreateForWorktree,
   structuredAgentSessionCreateIntentFingerprint
 } from './structured-agent-session-create'
+import { parseClaudeAccountPin } from '../../../../../../shared/agent-accounts/claude/claude-account-binding'
+import { recordClaudeChatPin } from '../../../../../claude-accounts/sessions/claude-launch-binding'
 import { resolveUncommittedStructuredCreate } from './structured-agent-session-precommit-refusal'
 import { expectingCreatorToReadPromptSuggestions } from './structured-agent-session-creator-reads'
 import { projectReceiptDeviceAttach } from '../subscriptions/structured-agent-session-receipt-devices'
@@ -153,6 +155,10 @@ async function resolveAndCommitStructuredAgentSessionCreate(
     // Nothing is created yet, so a close that came first refuses the create outright.
     if (structuredAgentSessionClosedBeforeCreate(params.envelope.sessionId)) {
       return { ok: false, refusal: structuredAgentSessionClosedBeforeCreateRefusal() }
+    }
+    const pin = 'claudeAccount' in params ? parseClaudeAccountPin(params.claudeAccount) : null
+    if (pin && params.agent === 'claude') {
+      recordClaudeChatPin(params.envelope.sessionId, pin)
     }
     const workspaceId = prepared.tab?.workspaceId
     const selects =

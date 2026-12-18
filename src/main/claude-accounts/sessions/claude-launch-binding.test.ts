@@ -6,7 +6,9 @@ import type { Repo } from '../../../shared/repository/repo-types'
 import type { ClaudeManagedAccount } from '../../../shared/agent-accounts/managed-account-types'
 import {
   installClaudeLaunchBindingSource,
+  recordClaudeChatPin,
   recordClaudeLaunch,
+  resolveClaudeChatBinding,
   resolveClaudeLaunchBinding
 } from './claude-launch-binding'
 import { ClaudeSessionAccountRecords } from './claude-session-account-records'
@@ -135,6 +137,25 @@ describe('resolveClaudeLaunchBinding', () => {
     )
     expect(resolveClaudeLaunchBinding({ ...scope, globalMove: true }).binding).toEqual({
       kind: 'system-default'
+    })
+  })
+})
+
+describe('resolveClaudeChatBinding', () => {
+  it('keeps a launch-time chat pin over the project after a restart', () => {
+    recordClaudeChatPin('chat-1', { kind: 'account', accountId: 'acct-a' })
+    installClaudeLaunchBindingSource(
+      { getRepos: () => repos, getSettings: () => ({ claudeManagedAccounts: accounts }) },
+      dataRoot
+    )
+    expect(resolveClaudeChatBinding('chat-1', 'repo-1::/work/repo-1')).toEqual({
+      binding: { kind: 'account', accountId: 'acct-a' },
+      source: 'pin',
+      unrecordedResume: false
+    })
+    expect(resolveClaudeChatBinding('chat-2', 'repo-1::/work/repo-1').binding).toEqual({
+      kind: 'account',
+      accountId: 'acct-b'
     })
   })
 })

@@ -36,7 +36,7 @@ function fixture(open: boolean) {
       ]
     },
     render: () => (
-      <ClaudeLaunchAccountScope.Provider value="repo-1::/repos/acme-web">
+      <ClaudeLaunchAccountScope.Provider value="repo-1">
         <ClaudeLaunchAccountRow
           panel={{ entry, draft, getDraft: () => draft, onDraftChange: () => {} }}
           loadAccounts={() => Promise.resolve(accounts)}

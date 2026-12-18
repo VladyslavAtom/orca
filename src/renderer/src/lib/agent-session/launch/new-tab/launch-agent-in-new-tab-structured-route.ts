@@ -25,6 +25,7 @@ type StructuredFromNewTab = {
 export function launchStructuredAgentFromNewTab(args: {
   plan: AgentSessionLaunchPlan
   worktreeId: string
+  claudeAccount?: string
   groupId?: string
   focusIntent?: NativeChatComposerFocusIntent
   beforeSurfaceOpen?: LaunchAgentInNewTabArgs['beforeSurfaceOpen']
@@ -39,7 +40,10 @@ export function launchStructuredAgentFromNewTab(args: {
     plan,
     hooks: {},
     ...(args.focusIntent ? { focusIntent: args.focusIntent } : {}),
-    target: { worktreeId: args.worktreeId },
+    target: {
+      worktreeId: args.worktreeId,
+      ...(args.claudeAccount ? { claudeAccount: args.claudeAccount } : {})
+    },
     ...(args.groupId ? { targetGroupId: args.groupId } : {}),
     ...(args.onHostDeclined ? { declinedOpensCallerSurface: true as const } : {}),
     onHostDeclined: (_target, activate) => {

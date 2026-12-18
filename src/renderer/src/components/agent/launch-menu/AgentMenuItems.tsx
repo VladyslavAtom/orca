@@ -41,6 +41,7 @@ import {
   type QuickLaunchAgentMenuItemsProps
 } from './use-tab-agent-menu-launch'
 import { ClaudeLaunchAccountScope } from '../launch-account/ClaudeLaunchAccountRow'
+import { getRepoIdFromWorktreeId } from '../../../../../shared/worktree/id'
 
 export { useTabAgentMenuLaunch, type QuickLaunchAgentMenuItemsProps }
 export { AgentMenuLoadingRows }
@@ -50,8 +51,9 @@ function QuickLaunchAgentMenuItemsInner(props: QuickLaunchAgentMenuItemsProps): 
   const detectionTarget = useAgentDetectionTargetForWorktree(props.worktreeId)
   const model = useNewTabAgentMenuRows(props.worktreeId, true, detectionTarget)
   const runLaunch = useTabAgentMenuLaunch(props)
+  const repoId = getRepoIdFromWorktreeId(props.worktreeId)
   return (
-    <ClaudeLaunchAccountScope.Provider value={props.worktreeId}>
+    <ClaudeLaunchAccountScope.Provider value={repoId}>
       <ProjectedAgentMenuItems {...props} model={model} runLaunch={runLaunch} />
     </ClaudeLaunchAccountScope.Provider>
   )

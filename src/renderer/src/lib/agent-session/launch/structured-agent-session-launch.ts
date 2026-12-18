@@ -194,6 +194,7 @@ function structuredAgentLaunchState(
   intent.explicitLaunchOptions =
     !options.forkFrom && options.launchOptions ? { ...options.launchOptions } : undefined
   intent.forkRequiresInheritedOriginal = options.forkRequiresInheritedOriginal
+  intent.params.claudeAccount = options.forkFrom ? undefined : options.claudeAccount
   intent.beforeCreate = options.beforeCreate
   intent.createAfter = options.createAfter
   intent.surfaceAddress = options.surfaceAddress

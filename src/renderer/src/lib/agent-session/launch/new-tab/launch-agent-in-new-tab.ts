@@ -115,7 +115,7 @@ function openAgentInNewTab(
     )
   }
   const { plan } = route
-  const pinRefusal = claudePinRefusal(store, args, plan?.route === 'structured-native-chat')
+  const pinRefusal = claudePinRefusal(store, args)
   if (pinRefusal) {
     return refuseAgentTabLaunch(args, pinRefusal, () => toast.error(pinRefusal), notifyFailure)
   }
@@ -123,6 +123,7 @@ function openAgentInNewTab(
     const structured = launchStructuredAgentFromNewTab({
       plan,
       worktreeId,
+      ...(agent === 'claude' && args.claudeAccount ? { claudeAccount: args.claudeAccount } : {}),
       ...(args.focusIntent ? { focusIntent: args.focusIntent } : {}),
       ...(groupId ? { groupId } : {}),
       ...(beforeSurfaceOpen ? { beforeSurfaceOpen } : {}),

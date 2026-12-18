@@ -15,6 +15,7 @@ import { APPROVAL_DECLINE_WORDS_MAX_LENGTH } from '../../agent-session/requests/
 import { MutationEnvelope } from './structured-agent-session-mutation-envelope'
 import { SOURCE_FIELDS, ResumeWriterAdmission } from './structured-agent-session-resume-params'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { parseClaudeAccountPin } from '../../agent-accounts/claude/claude-account-binding'
 
 export const ProviderHandle = lazyZodSchema(() =>
   z.discriminatedUnion('kind', [
@@ -149,7 +150,11 @@ export const CreateIntentParams = lazyZodSchema(() =>
         .strict()
         .optional(),
       options: AgentSessionOptions.optional(),
-      optionsMode: z.literal('replace-model-selection').optional()
+      optionsMode: z.literal('replace-model-selection').optional(),
+      claudeAccount: z
+        .string()
+        .refine((value) => parseClaudeAccountPin(value) !== null, 'Invalid Claude account')
+        .optional()
     })
     .strict()
 )

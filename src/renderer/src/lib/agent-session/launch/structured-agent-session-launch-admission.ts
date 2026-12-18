@@ -79,6 +79,7 @@ export type DeclinedStructuredLaunchTerminalOptions = Pick<
   | 'launchSource'
   | 'initialCwd'
   | 'activate'
+  | 'claudeAccount'
 >
 
 /** A caller with no terminal path of its own gets the one a new agent tab would open. */

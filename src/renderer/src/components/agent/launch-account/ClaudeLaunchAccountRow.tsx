@@ -2,7 +2,6 @@ import { createContext, useContext, useEffect, useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { ClaudeRateLimitAccountsState } from '../../../../../shared/agent-accounts/managed-account-types'
-import { getRepoIdFromWorktreeId } from '../../../../../shared/worktree/id'
 import {
   getRepoExecutionHostId,
   LOCAL_EXECUTION_HOST_ID
@@ -13,7 +12,7 @@ import type {
 } from '../../../../../shared/agent-launch/picker/agent-launch-picker'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select'
 
-/** Set only by launchers that pass `draft.claudeAccount` on; other pickers never show the row. */
+/** Repo id; set only by launchers that pass `draft.claudeAccount` on, other pickers never show the row. */
 export const ClaudeLaunchAccountScope = createContext<string | null>(null)
 
 export type ClaudeLaunchAccountPanel = {
@@ -41,11 +40,10 @@ export function ClaudeLaunchAccountRow({
     }
   }
   const t = useTranslate()
-  const worktreeId = useContext(ClaudeLaunchAccountScope)
-  const repoId = worktreeId ? getRepoIdFromWorktreeId(worktreeId) : null
+  const repoId = useContext(ClaudeLaunchAccountScope)
   const repo = useAppStoreKey('repos', (repos) => repos.find((entry) => entry.id === repoId))
   const local = repo !== undefined && getRepoExecutionHostId(repo) === LOCAL_EXECUTION_HOST_ID
-  const shown = entry.agent === 'claude' && local && entry.surfaces.includes('terminal')
+  const shown = entry.agent === 'claude' && local
   const [state, setState] = useState<ClaudeRateLimitAccountsState | null>(null)
   useEffect(() => {
     if (!shown) {
