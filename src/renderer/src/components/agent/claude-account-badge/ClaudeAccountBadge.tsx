@@ -14,6 +14,7 @@ import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { getRepoIdFromWorktreeId } from '../../../../../shared/worktree/id'
 import { ClaudeComposerChatContext } from './claude-composer-chat'
 import { useClaudeAccountBadges } from './claude-account-badge-state'
+import { publishClaudeTabAccount } from './claude-front-account'
 
 // One class per color slot (CLAUDE_ACCOUNT_BADGE_COLORS).
 const COLORS = [
@@ -152,7 +153,13 @@ export function ClaudeTabAccountBadge({
     projectBinding,
     activeAccountId
   ])
-  const badge = binding ? badges.get(claudeAccountBadgeKey(binding)) : undefined
+  const accountKey = binding ? claudeAccountBadgeKey(binding) : undefined
+  const entityId = chatSessionId ?? tabId
+  useEffect(
+    () => (accountKey ? publishClaudeTabAccount(entityId, accountKey) : undefined),
+    [entityId, accountKey]
+  )
+  const badge = accountKey ? badges.get(accountKey) : undefined
   return badge ? <ClaudeAccountBadgeMark badge={badge} className="mr-1" /> : null
 }
 

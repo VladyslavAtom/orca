@@ -53,7 +53,7 @@ export abstract class RateLimitServicePolling extends RateLimitServiceFetchQueue
           streaks: this.activeFailureStreakByProvider,
           lastRetryAt: this.lastActiveFailureRetryAtByProvider
         }),
-      onRegularPoll: () => this.fetchAll(),
+      onRegularPoll: () => this.runRegularPoll(),
       onFailureRetry: () => this.runScheduledFailureRetries(),
       resync: () => this.syncPollTimer()
     })
@@ -304,6 +304,7 @@ export abstract class RateLimitServicePolling extends RateLimitServiceFetchQueue
       this.shouldBackgroundPoll() ||
       (options?.allowVisibleBootstrap === true && this.canBootstrapVisibleWindow())
     if (isAllowed()) {
+      this.readOtherClaudeAccounts(this.pollInterval)
       await this.refreshChangedCredentialProviders(isAllowed)
       if (!this.publicationStopped && isAllowed()) {
         await this.runActiveWindowRefreshPlan(this.getActiveWindowRefreshPlan(Date.now()))

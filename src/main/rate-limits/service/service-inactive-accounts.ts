@@ -64,6 +64,22 @@ export abstract class RateLimitServiceInactiveAccounts extends RateLimitServiceP
     )
   }
 
+  protected runRegularPoll(): Promise<void> {
+    this.readOtherClaudeAccounts(0)
+    return this.fetchAll()
+  }
+
+  protected readOtherClaudeAccounts(notWithinMs: number): void {
+    // An account switch aborts a running pass, so read again once that one has ended.
+    void (this.inactiveClaudeActivePass?.promise ?? Promise.resolve())
+      .then(() =>
+        Date.now() - this.lastInactiveClaudeFetchAt >= notWithinMs
+          ? this.fetchInactiveClaudeAccountsOnOpen()
+          : undefined
+      )
+      .catch(() => {})
+  }
+
   async fetchInactiveCodexAccountsOnOpen(force = false): Promise<void> {
     if (!this.isProviderUsageEnabled('codex')) {
       return

@@ -8,7 +8,6 @@ import {
 import { AlertTriangle } from 'lucide-react'
 import { antigravityChatBillingSource } from '@/components/provider-accounts/antigravity-chat-billing-words'
 import React from 'react'
-import { useSectionOnScreen } from '../../right-sidebar/source-control/panel/section-viewport-presence'
 import type {
   ProviderRateLimits,
   RateLimitWindow
@@ -214,7 +213,7 @@ function CustomUsageText({
   )
 }
 
-type ProviderSegmentProps = {
+export type ProviderSegmentProps = {
   p: ProviderRateLimits | null
   /** Narrow bar: one percentage per window, no mini bar or status text. */
   compact?: boolean
@@ -227,16 +226,8 @@ type ProviderSegmentProps = {
   countdownActive?: boolean
   /** Off-layout copy read only for its width: tooltips can't change width, so it builds none. */
   measuring?: boolean
-}
-
-/** A chip in the clipping status bar row: clipped chips stop their countdown wakes. */
-export function ClippedRowProviderSegment(props: ProviderSegmentProps): React.JSX.Element {
-  const [ref, onScreen] = useSectionOnScreen('viewport')
-  return (
-    <span ref={ref} className="inline-flex items-center">
-      <ProviderSegment {...props} countdownActive={onScreen} />
-    </span>
-  )
+  /** One chip of a row of Claude accounts: its badge stands for the provider's icon. */
+  claudeAccount?: { id: string | null; current: boolean }
 }
 
 export function ProviderSegment({
@@ -247,11 +238,17 @@ export function ProviderSegment({
   barMode = mode,
   hostLabel,
   countdownActive = true,
-  measuring = false
+  measuring = false,
+  claudeAccount
 }: ProviderSegmentProps): React.JSX.Element {
   const t = useTranslate()
   const provider = p?.provider ?? 'claude'
-  const icon = (
+  const icon = claudeAccount ? (
+    <ClaudeAccountBadge
+      accountId={claudeAccount.id}
+      className={claudeAccount.current ? 'ring-1 ring-current' : undefined}
+    />
+  ) : (
     <>
       <ProviderIcon provider={provider} size={12} />
       {provider === 'claude' && !hostLabel ? <ClaudeAccountBadge accountId="global" /> : null}
@@ -361,7 +358,11 @@ export function ProviderSegment({
     return (
       <span className={`${chipClass} text-muted-foreground`}>
         {icon}
-        {!compact && <span className="text-[11px] font-medium">{statusLabel}</span>}
+        {claudeAccount ? (
+          <span title={measuring ? undefined : statusLabel}>--</span>
+        ) : (
+          !compact && <span className="text-[11px] font-medium">{statusLabel}</span>
+        )}
       </span>
     )
   }

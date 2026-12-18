@@ -15,11 +15,8 @@ import { StatusBarUsageEmptyCta } from './usage/StatusBarUsageEmptyCta'
 import { StatusBarUsageChangeNotices } from './usage/StatusBarUsageChangeNotices'
 import { isUsageDialogTarget } from './usage/status-bar-menu-handoff'
 import { isUsageOptionsMenuTarget } from './usage/UsageOptionsMenu'
-import {
-  ClippedRowProviderSegment,
-  ProviderSegment,
-  isUsageUrgent
-} from './usage/StatusBarProviderSegment'
+import { isUsageUrgent } from './usage/StatusBarProviderSegment'
+import { ClippedUsageRowSegment, UsageRowSegment } from './usage/UsageRowSegment'
 import { UsageOverflowChip } from './usage/usage-overflow-chip'
 import { getUsageChipDescription } from './usage/UsageErrorAlert'
 import {
@@ -146,7 +143,7 @@ export function StatusBarUsageArea({
                     </span>
                   ) : null}
                   {shownProviders.map((p) => (
-                    <ClippedRowProviderSegment
+                    <ClippedUsageRowSegment
                       key={p.provider}
                       p={p}
                       compact={usageCompact}
@@ -251,12 +248,13 @@ export function StatusBarUsageArea({
                 data-measure-level={index}
                 className="inline-flex"
               >
-                <ProviderSegment
+                <UsageRowSegment
                   p={p}
                   compact={level.compact}
                   display={usagePercentageDisplay}
                   mode={levelMode(index)}
                   barMode={statusBarUsageMode}
+                  hostLabel={remoteOwner?.label}
                   countdownActive={false}
                   measuring
                 />
