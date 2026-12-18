@@ -269,4 +269,5 @@ export async function publishClaudeSessionAttempt({
       exits.get(sessionId)?.error ?? new Error('claude session ended before acquisition returned')
     )
   }
+  attempt.launch?.afterSpawn?.()
 }

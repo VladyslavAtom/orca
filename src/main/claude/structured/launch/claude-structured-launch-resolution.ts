@@ -252,7 +252,6 @@ export function claudeStructuredLaunchPart(
       followDesktopSelection,
       binding
     )
-    recordClaudeChatLaunch(record.sessionId, chatAccount, accountRecipe, providerSessionId)
     const launchHome = accountRecipe.home
     // Read the config of the account directory the spawn pins, as session acquisition does.
     const launchEnv = { ...baseEnv, ...claudeConfigDirEnvPatch(launchHome, { env: baseEnv }) }
@@ -280,6 +279,8 @@ export function claudeStructuredLaunchPart(
         prefixArgs,
         account: accountRecipe.route === 'managed' ? 'managed' : 'system',
         accountRecipe,
+        afterSpawn: () =>
+          recordClaudeChatLaunch(record.sessionId, chatAccount, accountRecipe, providerSessionId),
         options: {
           ...CLAUDE_STRUCTURED_BASE_OPTIONS,
           ...permission,

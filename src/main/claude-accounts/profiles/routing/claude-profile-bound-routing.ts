@@ -156,6 +156,19 @@ export function refreshClaudeRoutes(deps: ClaudeBoundRoutingDeps): void {
 }
 
 /** Throws when the bound account is gone or its folder is missing. */
+/** The folder a bound launch runs in, read without writing routes; `identity` skips the folder check. */
+export function boundClaudeHome(
+  deps: ClaudeBoundRoutingDeps,
+  binding: ClaudeAccountBinding,
+  purpose: 'read' | 'identity'
+): string {
+  const home =
+    purpose === 'identity'
+      ? (boundProfile(deps, binding)?.home ?? null)
+      : resolveRoute(deps, binding).home
+  return home ?? deps.systemDefaultHome()
+}
+
 export function boundClaudePreparation(
   deps: ClaudeBoundRoutingDeps,
   binding: ClaudeAccountBinding

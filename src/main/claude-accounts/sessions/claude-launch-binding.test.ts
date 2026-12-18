@@ -14,9 +14,11 @@ import {
   stageClaudeGlobalMove
 } from './claude-launch-binding'
 import {
+  isClaudeChatBound,
+  noteClaudeGlobalSwitch,
   recordClaudeChatLaunch,
-  recordClaudeChatOrigin,
-  resolveClaudeChatBinding
+  resolveClaudeChatBinding,
+  stageClaudeChatOrigin
 } from './claude-chat-account-binding'
 import { recordClaudeSpawn, resolveClaudeSpawnBinding } from './claude-spawn-binding'
 import { ClaudeSessionAccountRecords } from './claude-session-account-records'
@@ -71,8 +73,11 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  noteClaudeGlobalSwitch(0)
   rmSync(dataRoot, { recursive: true, force: true })
 })
+
+const nextMillisecond = () => new Promise((resolve) => setTimeout(resolve, 2))
 
 const global = { binding: null, source: 'global', unrecordedResume: false } as const
 
@@ -208,11 +213,51 @@ describe('chats', () => {
 
   it('copies the resumed or forked owner at create; a replay changes nothing', () => {
     recordClaudeLaunch({ paneKey: PANE_KEY, resume: { id: 'conv-t' } }, global, 'acct-a', 'pty-1')
-    recordClaudeChatOrigin('chat-2', { pin: null, resumeProviderSessionId: 'conv-t' })
-    recordClaudeChatOrigin('chat-2', { pin: B })
-    recordClaudeChatOrigin('chat-3', { pin: null, forkChatSessionId: 'chat-2' })
+    stageClaudeChatOrigin('chat-2', { pin: null, resumeProviderSessionId: 'conv-t' })(true)
+    stageClaudeChatOrigin('chat-2', { pin: B })(true)
+    stageClaudeChatOrigin('chat-3', { pin: null, forkChatSessionId: 'chat-2' })(true)
     expect(resolveClaudeChatBinding('chat-2', PROJECT_B).binding).toEqual(A)
     expect(resolveClaudeChatBinding('chat-3', PROJECT_B).binding).toEqual(A)
+  })
+
+  it('lets the first launch of a pending create use its pick, and a refused create keep none', () => {
+    const settle = stageClaudeChatOrigin('chat-4', { pin: A })
+    expect(resolveClaudeChatBinding('chat-4', PROJECT_B)).toMatchObject({
+      binding: A,
+      source: 'pin'
+    })
+    settle(false)
+    expect(resolveClaudeChatBinding('chat-4', PROJECT_B).binding).toEqual(B)
+    expect(reread().chat('chat-4')).toBeUndefined()
+  })
+
+  it('keeps a bound chat on its account across a global switch; a global chat moves only by its launch', async () => {
+    const chat = (sessionId: string) => ({
+      sessionId,
+      location: { executionHostId: 'local', wslDistro: null, workspaceId: PROJECT_B }
+    })
+    stageClaudeChatOrigin('pinned', { pin: A })(true)
+    recordClaudeChatLaunch(
+      'on-global',
+      { ...global },
+      { route: 'managed', accountId: 'acct-a' },
+      'p-g'
+    )
+    await nextMillisecond()
+    noteClaudeGlobalSwitch()
+    active = 'acct-b'
+    expect(resolveClaudeChatBinding('pinned', PROJECT_B).binding).toEqual(A)
+    expect(isClaudeChatBound(chat('pinned'))).toBe(true)
+    expect(isClaudeChatBound(chat('on-global'))).toBe(false)
+    const next = resolveClaudeChatBinding('on-global', PROJECT_B)
+    expect(next).toEqual(global)
+    // No launch yet (busy, declined or failed): the record still names the old account.
+    expect(reread().chat('on-global')?.binding).toEqual(A)
+    await nextMillisecond()
+    recordClaudeChatLaunch('on-global', next, { route: 'managed', accountId: 'acct-b' }, 'p-g')
+    expect(reread().chat('on-global')?.binding).toEqual(B)
+    expect(reread().conversation('p-g')?.binding).toEqual(B)
+    expect(resolveClaudeChatBinding('on-global', PROJECT_B).binding).toEqual(B)
   })
 })
 

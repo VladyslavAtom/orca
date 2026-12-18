@@ -215,6 +215,12 @@ export class ClaudeSessionAccountRecords {
     }
   }
 
+  /** A global chat whose launch on the new global selection succeeded. */
+  moveChat(sessionId: string, binding: ClaudeAccountBinding): void {
+    this.load().chats[sessionId] = { binding, source: 'global', at: this.now() }
+    this.save()
+  }
+
   /** A conversation's owner is written once, by the launch that started it. */
   recordConversationOnce(
     sessionId: string,

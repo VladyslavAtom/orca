@@ -172,17 +172,20 @@ export function retryStructuredAgentSessionLaunchIntent(
       }
     }
   }
+  const rebuilt = buildStructuredAgentSessionLaunchIntent(
+    intent.worktreeId,
+    intent,
+    intent.agent,
+    intent.sessionId,
+    fresh ? undefined : intent.params.resumeFrom,
+    intent.seedOptions,
+    intent.params.forkFrom,
+    intent.params.tabId
+  )
+  // The account pick is the user's, like the options below: a retry keeps it.
+  rebuilt.params.claudeAccount = intent.params.claudeAccount
   return {
-    ...buildStructuredAgentSessionLaunchIntent(
-      intent.worktreeId,
-      intent,
-      intent.agent,
-      intent.sessionId,
-      fresh ? undefined : intent.params.resumeFrom,
-      intent.seedOptions,
-      intent.params.forkFrom,
-      intent.params.tabId
-    ),
+    ...rebuilt,
     forkRequiresInheritedOriginal: intent.forkRequiresInheritedOriginal,
     explicitLaunchOptions: intent.explicitLaunchOptions
   }
