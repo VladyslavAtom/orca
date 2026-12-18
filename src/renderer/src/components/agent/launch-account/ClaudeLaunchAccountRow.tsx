@@ -86,7 +86,7 @@ export function ClaudeLaunchAccountRow({
         value={draft.claudeAccount ?? PROJECT_VALUE}
         onValueChange={(value) => onChange(value === PROJECT_VALUE ? undefined : value)}
       >
-        <SelectTrigger size="sm" className="h-7 min-w-0 flex-1 text-xs">
+        <SelectTrigger size="sm" className="min-w-0 flex-1">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

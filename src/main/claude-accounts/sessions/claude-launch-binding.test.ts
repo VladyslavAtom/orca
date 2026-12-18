@@ -33,16 +33,15 @@ function account(id: string): ClaudeManagedAccount {
 beforeEach(() => {
   dataRoot = mkdtempSync(join(tmpdir(), 'orca-claude-binding-'))
   accounts = [account('acct-a'), account('acct-b')]
-  repos = [
-    {
-      id: 'repo-1',
-      path: '/work/repo-1',
-      displayName: 'repo-1',
-      badgeColor: 'gray',
-      addedAt: 1,
-      claudeAccount: { kind: 'account', accountId: 'acct-b' }
-    } as Repo
-  ]
+  const repo: Repo = {
+    id: 'repo-1',
+    path: '/work/repo-1',
+    displayName: 'repo-1',
+    badgeColor: 'gray',
+    addedAt: 1,
+    claudeAccount: { kind: 'account', accountId: 'acct-b' }
+  }
+  repos = [repo]
   installClaudeLaunchBindingSource(
     { getRepos: () => repos, getSettings: () => ({ claudeManagedAccounts: accounts }) },
     dataRoot

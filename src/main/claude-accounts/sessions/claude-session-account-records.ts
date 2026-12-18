@@ -25,21 +25,16 @@ type RecordsFile = {
 }
 
 const MAX_ENTRIES = 2000
-const SOURCES = new Set<string>(['pin', 'project', 'global'])
+const SOURCES: readonly ClaudeSessionAccountSource[] = ['pin', 'project', 'global']
 
 function parseRecord(value: unknown): ClaudeSessionAccountRecord | null {
   if (!value || typeof value !== 'object') {
     return null
   }
-  const raw = value as Record<string, unknown>
-  const binding = normalizeClaudeAccountBinding(raw.binding)
-  return binding && typeof raw.source === 'string' && SOURCES.has(raw.source)
-    ? {
-        binding,
-        source: raw.source as ClaudeSessionAccountSource,
-        at: typeof raw.at === 'number' ? raw.at : 0
-      }
-    : null
+  const binding = normalizeClaudeAccountBinding(Reflect.get(value, 'binding'))
+  const source = SOURCES.find((candidate) => candidate === Reflect.get(value, 'source'))
+  const at: unknown = Reflect.get(value, 'at')
+  return binding && source ? { binding, source, at: typeof at === 'number' ? at : 0 } : null
 }
 
 function parseTable(value: unknown): Record<string, ClaudeSessionAccountRecord> {
@@ -80,9 +75,10 @@ export class ClaudeSessionAccountRecords {
     if (this.data) {
       return this.data
     }
-    let parsed: Partial<RecordsFile> = {}
+    let parsed: object = {}
     try {
-      parsed = JSON.parse(readFileSync(this.file, 'utf8')) as Partial<RecordsFile>
+      const json: unknown = JSON.parse(readFileSync(this.file, 'utf8'))
+      parsed = json && typeof json === 'object' ? json : {}
     } catch (error) {
       if (!isDefinitiveAbsence(error)) {
         console.warn('[claude-accounts] Could not read session account records:', error)
@@ -90,9 +86,9 @@ export class ClaudeSessionAccountRecords {
     }
     this.data = {
       version: 1,
-      panes: parseTable(parsed.panes),
-      conversations: parseTable(parsed.conversations),
-      chats: parseTable(parsed.chats)
+      panes: parseTable(Reflect.get(parsed, 'panes')),
+      conversations: parseTable(Reflect.get(parsed, 'conversations')),
+      chats: parseTable(Reflect.get(parsed, 'chats'))
     }
     return this.data
   }

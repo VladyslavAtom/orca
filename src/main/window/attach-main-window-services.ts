@@ -22,6 +22,7 @@ import {
 import type {
   CodexHomePtySpawnedLifecycleArgs,
   GetSelectedCodexHomePath,
+  PrepareClaudeAuth,
   PrepareCodexSessionResume
 } from '../ipc/pty/host-env/types'
 import { registerLazyDaemonManagementHandlers } from '../ipc/pty/ipc/lazy-pty-management-ipc'
@@ -39,7 +40,6 @@ import type {
   UpdateInstallMode
 } from '../updater/lifecycle/updater-state'
 import { listLiveDaemonPtyIds } from '../daemon/providers/lifecycle/daemon-provider-state'
-import type { PrepareClaudeAuth } from '../ipc/pty/host-env/types'
 import {
   scheduleWorktreeBaseDirectoryWatcherSync,
   setWorktreeBaseDirectoryWatcherSyncContext

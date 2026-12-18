@@ -17,6 +17,7 @@ const accounts: ClaudeRateLimitAccountsState = {
   ],
   activeAccountId: 'acct-work'
 }
+// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the row reads only agent and surfaces
 const entry = { agent: 'claude', surfaces: ['terminal', 'chat'] } as unknown as AgentPickerEntry
 const draft = { agent: 'claude' as const, surface: 'terminal' as const, choices: {} }
 

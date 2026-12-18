@@ -92,7 +92,7 @@ export function RepositoryClaudeAccountSection({
     let closed = false
     loadAccounts().then(
       (next) => !closed && setState(next),
-      (cause: unknown) => !closed && setError(String((cause as Error)?.message ?? cause))
+      (cause: unknown) => !closed && setError(errorText(cause))
     )
     return () => {
       closed = true
@@ -129,7 +129,7 @@ export function RepositoryClaudeAccountSection({
         )
       }
     } catch (cause) {
-      setError(String((cause as Error)?.message ?? cause))
+      setError(errorText(cause))
     } finally {
       setSaving(false)
     }
@@ -194,4 +194,8 @@ export function RepositoryClaudeAccountSection({
       {error ? <p className="text-xs text-destructive">{error}</p> : null}
     </SearchableSetting>
   )
+}
+
+function errorText(cause: unknown): string {
+  return cause instanceof Error ? cause.message : String(cause)
 }

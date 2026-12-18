@@ -36,7 +36,10 @@ export function claudeAccountBindingsEqual(
   if (!a || !b) {
     return !a && !b
   }
-  return a.kind === b.kind && (a.kind !== 'account' || a.accountId === (b as typeof a).accountId)
+  if (a.kind === 'account' || b.kind === 'account') {
+    return a.kind === 'account' && b.kind === 'account' && a.accountId === b.accountId
+  }
+  return true
 }
 
 export function claudeAccountPinValue(binding: ClaudeAccountBinding): string {
