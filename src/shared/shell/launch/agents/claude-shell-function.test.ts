@@ -227,3 +227,64 @@ describe('getPosixClaudeShellFunction', () => {
     }
   )
 })
+
+// Route files are strict: only the global pointer may mean System default when missing or empty.
+function runRouteRefusalCheck(shellPath: string, shellArgs: string[]): void {
+  const root = mkdtempSync(join(tmpdir(), 'orca-claude-route-'))
+  try {
+    const binDir = join(root, 'bin')
+    mkdirSync(binDir)
+    for (const tool of ['cat', 'mkdir', 'grep', 'env']) {
+      symlinkSync(resolvePosixTool(tool)!, join(binDir, tool))
+    }
+    writeFileSync(
+      join(binDir, 'claude'),
+      '#!/bin/sh\nprintf "RAN %s\\n" "${CLAUDE_CONFIG_DIR-<unset>}"\n'
+    )
+    chmodSync(join(binDir, 'claude'), 0o755)
+    const home = join(root, 'home')
+    mkdirSync(home)
+    const route = join(root, 'pane.route')
+    const owners = join(root, 'owners')
+    writeFileSync(owners, 'conv-a acc-other Other\nconv-b acc-1 Mine\n')
+    const run = (content: string | null, args = ''): string => {
+      rmSync(route, { force: true })
+      if (content !== null) {
+        writeFileSync(route, content)
+      }
+      const result = spawnSync(
+        shellPath,
+        [...shellArgs, `${getPosixClaudeShellFunction()}\nclaude ${args}; printf 'RC=%s\\n' "$?"`],
+        { env: { HOME: root, PATH: binDir, ORCA_CLAUDE_PROFILE_POINTER: route }, encoding: 'utf8' }
+      )
+      return `${result.stderr}${result.stdout}`
+    }
+    const damaged =
+      "Orca: this terminal's Claude account file is missing or damaged. Open a new terminal.\nRC=1\n"
+    expect(run(null)).toBe(damaged)
+    expect(run('')).toBe(damaged)
+    expect(run(`acc-1\n${home}`)).toBe(damaged)
+    expect(run('Orca: The account was removed.\n\n\n')).toBe(
+      'Orca: The account was removed.\nRC=1\n'
+    )
+    expect(run(`acc-1\n${join(root, 'gone')}\n${owners}\n`)).toContain('RC=1')
+    expect(existsSync(join(root, 'gone'))).toBe(false)
+    expect(run(`system-default\n\n${owners}\n`)).toBe('RAN <unset>\nRC=0\n')
+    expect(run(`acc-1\n${home}\n${owners}\n`, '--resume conv-b')).toBe(`RAN ${home}\nRC=0\n`)
+    expect(run(`acc-1\n${home}\n${owners}\n`, '-r conv-a')).toContain(
+      'belongs to the Claude account Other.'
+    )
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+}
+
+describe('Claude route files', () => {
+  it.skipIf(process.platform === 'win32' || !bashPath)('refuse in bash', () => {
+    runRouteRefusalCheck(bashPath!, ['--noprofile', '--norc', '-c'])
+  })
+
+  it.skipIf(process.platform === 'win32' || !zshPath)('refuse in zsh', () => {
+    runRouteRefusalCheck(zshPath!, ['-f', '-c'])
+  })
+})

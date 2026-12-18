@@ -12,6 +12,7 @@ import { normalizeRepoWorkspaceCleanupPolicy } from '../../../shared/workspace-c
 import { normalizeWorktreeVisibilitySourcePreferences } from '../../../shared/worktree/visibility/visibility-sources'
 import type { GhAccountBinding } from '../../../shared/github/accounts/account-binding'
 import { invalidateGhAccountTokenCache } from '../../github/accounts/gh-account-token'
+import { getClaudeProfileRouter } from '../../claude-accounts/profiles/routing/claude-profile-installed-router'
 import { sanitizeRepoUpdatesForPersistence } from './repo-sanitization'
 import { isFolderRepo } from '../../../shared/repository/repo-kind'
 import { findExtraFolderWorkspaceIds } from '../../workspaces/catalog/folder-workspace-meta-presence'
@@ -302,6 +303,10 @@ export class RepoUpdatePersistenceOperations {
       }
     }
     Object.assign(repo, sanitizedUpdates)
+    if ('claudeAccount' in updates) {
+      // Open terminals of this project re-read their route on the next typed `claude`.
+      getClaudeProfileRouter()?.refreshRoutes()
+    }
     const preservesRoutingCatalog =
       getRepoExecutionHostId(repo) === previousExecutionHostId && repo.kind === previousKind
     this.bumpLocalWorktreeScanGeneration(repo.id)

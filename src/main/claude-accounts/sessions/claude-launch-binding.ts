@@ -13,6 +13,8 @@ import { getRepoIdFromWorktreeId } from '../../../shared/worktree/id'
 import { makePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
 import { getPtyIdForPaneKey } from '../../ipc/pty/pane/key-state'
 import { getStoredRepoExecutionHostId } from '../../workspaces/execution-host/repo-execution-host'
+import { installClaudeProjectBindingLookup } from '../profiles/routing/claude-route-paths'
+import { claudeAccountLabel, writeClaudeConversationOwners } from './claude-conversation-owners'
 import {
   ClaudeSessionAccountRecords,
   type ClaudeSessionAccountRecord,
@@ -40,7 +42,10 @@ export type ResolvedClaudeLaunch = {
 
 type Source = {
   getRepos: () => readonly Repo[]
-  getSettings: () => Pick<GlobalSettings, 'claudeManagedAccounts' | 'activeClaudeManagedAccountId'>
+  getSettings: () => Pick<
+    GlobalSettings,
+    'claudeManagedAccounts' | 'activeClaudeManagedAccountId' | 'managedAccountDisplayNames'
+  >
   records: ClaudeSessionAccountRecords
   dataRoot: string
 }
@@ -52,7 +57,11 @@ export function installClaudeLaunchBindingSource(
   store: Pick<Source, 'getRepos' | 'getSettings'>,
   dataRoot: string
 ): ClaudeSessionAccountRecords {
-  const records = new ClaudeSessionAccountRecords(join(dataRoot, 'claude-session-accounts.json'))
+  const records = new ClaudeSessionAccountRecords(
+    join(dataRoot, 'claude-session-accounts.json'),
+    Date.now,
+    (conversations) => writeClaudeConversationOwners(dataRoot, conversations, store.getSettings())
+  )
   // Store's methods live on its prototype, so spreading it would drop them.
   source = {
     getRepos: () => store.getRepos(),
@@ -60,6 +69,8 @@ export function installClaudeLaunchBindingSource(
     records,
     dataRoot
   }
+  installClaudeProjectBindingLookup((repoId) => projectClaudeBinding(repoId))
+  records.publishOwners()
   return records
 }
 
@@ -78,16 +89,45 @@ export function claudePaneKey(tabId: unknown, leafId: unknown): string | undefin
   }
 }
 
-/** The project binding of a worktree, folder workspace or task folder: its own repo's setting. */
-export function projectClaudeBinding(worktreeId: string | undefined): ClaudeAccountBinding | null {
+function localProjectRepo(worktreeId: string | undefined): Repo | undefined {
   if (!source || !worktreeId) {
-    return null
+    return undefined
   }
   const repoId = getRepoIdFromWorktreeId(worktreeId)
-  const repo = source
+  return source
     .getRepos()
     .find((entry) => entry.id === repoId && getStoredRepoExecutionHostId(entry) === 'local')
-  return normalizeClaudeAccountBinding(repo?.claudeAccount)
+}
+
+/** The project binding of a worktree, folder workspace or task folder: its own repo's setting. */
+export function projectClaudeBinding(worktreeId: string | undefined): ClaudeAccountBinding | null {
+  return normalizeClaudeAccountBinding(localProjectRepo(worktreeId)?.claudeAccount)
+}
+
+/** A local project whose id can name its route file. */
+export function claudeRouteProjectId(worktreeId: string | undefined): string | null {
+  const id = localProjectRepo(worktreeId)?.id
+  return id && /^[A-Za-z0-9_-]{1,128}$/.test(id) ? id : null
+}
+
+/** Label of the account a launch runs on (null binding: the global selection). */
+export function claudeLaunchAccountLabel(binding: ClaudeAccountBinding | null): string {
+  const settings = source?.getSettings()
+  const accountId =
+    binding?.kind === 'account'
+      ? binding.accountId
+      : binding
+        ? null
+        : (settings?.activeClaudeManagedAccountId ?? null)
+  return claudeAccountLabel(settings, accountId)
+}
+
+/** Notices only matter when there is a choice: a bound project or several accounts. */
+export function claudeAccountNoticeWanted(worktreeId: string | undefined): boolean {
+  return (
+    projectClaudeBinding(worktreeId) !== null ||
+    (source?.getSettings().claudeManagedAccounts.length ?? 0) > 1
+  )
 }
 
 /** Legacy sessions only: transcript folders are shared between accounts, so this is a hint. */

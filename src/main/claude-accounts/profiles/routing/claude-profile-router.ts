@@ -17,6 +17,7 @@ import {
   CLAUDE_USER_CONFIG_DIR_ENV
 } from '../../../../shared/agent-accounts/claude/claude-profile-routing'
 import { claudeProfileMissing } from './claude-profile-launch-errors'
+import { refreshClaudeRoutes } from './claude-profile-bound-routing'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import type { ClaudeManagedAccount } from '../../../../shared/agent-accounts/managed-account-types'
 import { probeRecentClaudeCliVersion } from '../../../claude/cli-capabilities/claude-hook-event-versions'
@@ -71,7 +72,7 @@ export class ClaudeProfileRouter {
   private readonly homesCache: ClaudeProfileHomesCache
   env: NodeJS.ProcessEnv
   readonly envReady: Promise<unknown>
-  private envResolved: boolean
+  envResolved: boolean
   constructor(
     readonly args: {
       getSettings: () => ClaudeProfileRouterSettings
@@ -169,17 +170,22 @@ export class ClaudeProfileRouter {
   }
 
   private writePointer(): boolean {
-    if (this.args.getSettings().claudeManagedAccounts.length === 0) {
-      rmSync(this.pointerPath, { force: true })
-      return false
-    }
+    const hasAccounts = this.args.getSettings().claudeManagedAccounts.length > 0
     const home = this.routedProfile()?.home ?? ''
-    // Avoid rewriting the pointer on every launch.
-    if (!existsSync(this.pointerPath) || readFileSync(this.pointerPath, 'utf8') !== home) {
+    if (!hasAccounts) {
+      rmSync(this.pointerPath, { force: true })
+    } else if (!existsSync(this.pointerPath) || readFileSync(this.pointerPath, 'utf8') !== home) {
       mkdirSync(dirname(this.pointerPath), { recursive: true, mode: 0o700 })
       writeFileAtomically(this.pointerPath, home, { mode: 0o600 })
     }
-    return true
+    // Project and account routes of open terminals follow the same changes.
+    refreshClaudeRoutes(this)
+    return hasAccounts
+  }
+
+  /** A project's account changed: its terminals' typed `claude` follows. */
+  refreshRoutes(): void {
+    refreshClaudeRoutes(this)
   }
 
   setUpInBackground(profile: ClaudeProfileDescriptor): void {

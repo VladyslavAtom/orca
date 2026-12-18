@@ -5,6 +5,11 @@ import {
   normalizeClaudeAccountBinding,
   type ClaudeAccountBinding
 } from '../../../shared/agent-accounts/claude/claude-account-binding'
+import {
+  parseClaudeLoginIdentities,
+  sameClaudeLoginIdentity,
+  type ClaudeLoginIdentity
+} from './claude-login-identity'
 import { isDefinitiveAbsence } from '../../../shared/errors/definitive-filesystem-absence'
 
 /** `pin`/`project`: the session is bound and the global switcher leaves it alone. */
@@ -28,6 +33,8 @@ type RecordsFile = {
   chats: Record<string, ClaudeSessionAccountRecord>
   /** Set once an unreadable file was moved aside: unrecorded resumes may have lost their record. */
   lostRecords?: true
+  /** Removed accounts by id: a new sign-in with the same login takes their records over. */
+  removedAccounts?: Record<string, ClaudeLoginIdentity>
 }
 
 const SOURCES: readonly ClaudeSessionAccountSource[] = ['pin', 'project', 'global']
@@ -74,7 +81,8 @@ export class ClaudeSessionAccountRecords {
 
   constructor(
     private readonly file: string,
-    private readonly now: () => number = Date.now
+    private readonly now: () => number = Date.now,
+    private readonly onSave?: (conversations: RecordsFile['conversations']) => void
   ) {}
 
   private readParsed(): { parsed: object; lost: boolean } {
@@ -121,7 +129,8 @@ export class ClaudeSessionAccountRecords {
       panes: parseTable(Reflect.get(parsed, 'panes')),
       conversations: parseTable(Reflect.get(parsed, 'conversations')),
       chats: parseTable(Reflect.get(parsed, 'chats')),
-      ...(lost || Reflect.get(parsed, 'lostRecords') === true ? { lostRecords: true } : {})
+      ...(lost || Reflect.get(parsed, 'lostRecords') === true ? { lostRecords: true } : {}),
+      removedAccounts: parseClaudeLoginIdentities(Reflect.get(parsed, 'removedAccounts'))
     }
     if (lost) {
       this.save()
@@ -139,6 +148,41 @@ export class ClaudeSessionAccountRecords {
     } catch (error) {
       console.warn('[claude-accounts] Could not save session account records:', error)
     }
+    this.publishOwners()
+  }
+
+  publishOwners(): void {
+    this.onSave?.(this.load().conversations)
+  }
+
+  /** Remembers a removed account's login so signing in to it again restores its records. */
+  forgetAccount(accountId: string, identity: ClaudeLoginIdentity): void {
+    const data = this.load()
+    data.removedAccounts = { ...data.removedAccounts, [accountId]: identity }
+    this.save()
+  }
+
+  /** A new sign-in of a removed account's login: its conversations, panes and chats move to it. */
+  remapAccount(identity: ClaudeLoginIdentity, accountId: string): void {
+    const data = this.load()
+    const removed = data.removedAccounts ?? {}
+    const old = new Set(
+      Object.keys(removed).filter((id) => sameClaudeLoginIdentity(identity, removed[id]))
+    )
+    if (old.size === 0) {
+      return
+    }
+    for (const table of [data.conversations, data.panes, data.chats]) {
+      for (const record of Object.values(table)) {
+        if (record.binding.kind === 'account' && old.has(record.binding.accountId)) {
+          record.binding = { kind: 'account', accountId }
+        }
+      }
+    }
+    data.removedAccounts = Object.fromEntries(
+      Object.entries(removed).filter(([id]) => !old.has(id))
+    )
+    this.save()
   }
 
   /** Records were lost to an unreadable file, so a missing record proves nothing. */

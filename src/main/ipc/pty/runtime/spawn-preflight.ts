@@ -1,8 +1,10 @@
 import { withClaudeProfileTerminalEnv } from '../../../claude-accounts/profiles/routing/claude-profile-terminal-env'
 import {
+  claudeSpawnRoute,
   recordClaudeSpawn,
   resolveClaudeSpawnBinding,
-  withClaudeAccountNotice
+  withClaudeAccountNotice,
+  withPaneClaudeRoute
 } from '../../../claude-accounts/sessions/claude-spawn-binding'
 import type { PtySpawnResult } from '../../../providers/pty/spawn-result'
 import { LocalPtyProvider } from '../../../providers/local-pty/local-pty-provider'
@@ -117,12 +119,15 @@ export async function prepareRuntimePtySpawn(
   args.env = withClaudeProfileTerminalEnv(
     withClaudeAccountNotice(args.env, claudeSpawn),
     ctx.codexSelectionTarget,
-    claudeSpawn.resolved.binding
+    claudeSpawnRoute(claudeSpawn)
   )
-  ctx.claudeAuth =
+  ctx.claudeAuth = withPaneClaudeRoute(
     ctx.isClaudeLaunch && ctx.deps.prepareClaudeAuth
       ? await ctx.deps.prepareClaudeAuth(ctx.codexSelectionTarget, claudeSpawn.resolved.binding)
-      : null
+      : null,
+    args.env,
+    ctx.codexSelectionTarget
+  )
   const claudeAuth = ctx.claudeAuth
   const claudeTarget = ctx.codexSelectionTarget
   ctx.commitClaudeSpawn = (ptyId) => recordClaudeSpawn(claudeSpawn, claudeAuth, claudeTarget, ptyId)

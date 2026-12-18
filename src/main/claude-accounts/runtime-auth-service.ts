@@ -17,6 +17,8 @@ import type { ClaudeAccountSelectionTarget } from './selection/runtime-selection
 import type { ClaudeRuntimeAuthPreparation } from './runtime-auth/runtime-auth-types'
 import type { ClaudeAccountBinding } from '../../shared/agent-accounts/claude/claude-account-binding'
 import { prepareBoundClaudeLaunch } from './profiles/routing/claude-profile-bound-routing'
+import { getClaudeSessionAccountRecords } from './sessions/claude-launch-binding'
+import { claudeLoginIdentity } from './sessions/claude-login-identity'
 
 /** `readPath` exposes a guest configDir to the host through UNC on WSL. */
 export type ClaudeAccountFolder = { configDir: string; readPath: string }
@@ -126,7 +128,12 @@ export class ClaudeRuntimeAuthService {
   ): Promise<void> {
     const wsl = this.wslRouteFor(target)
     if (!wsl) {
+      const saved = this.router.savedAccount(accountId)
       await this.router.removeAccount(accountId)
+      // Signing in to the same login again takes this account's conversations over.
+      if (saved) {
+        getClaudeSessionAccountRecords()?.forgetAccount(accountId, claudeLoginIdentity(saved))
+      }
       return
     }
     // Deleted distros must not block account removal.

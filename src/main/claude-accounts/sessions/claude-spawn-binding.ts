@@ -2,15 +2,22 @@ import {
   CLAUDE_ACCOUNT_MOVE_ENV,
   CLAUDE_ACCOUNT_NOTICE_ENV,
   CLAUDE_ACCOUNT_PIN_ENV,
+  claudeAccountBindingsEqual,
   parseClaudeAccountPin
 } from '../../../shared/agent-accounts/claude/claude-account-binding'
+import { CLAUDE_PROFILE_POINTER_ENV } from '../../../shared/agent-accounts/claude/claude-profile-routing'
+import type { ClaudeRouteTarget } from '../profiles/routing/claude-profile-bound-routing'
 import type { AgentProviderSessionMetadata } from '../../../shared/agent-session/lifecycle/agent-session-resume'
 import type { ClaudeRuntimeAuthPreparation } from '../runtime-auth/runtime-auth-types'
 import type { ClaudeAccountSelectionTarget } from '../selection/runtime-selection'
 import {
+  claudeAccountNoticeWanted,
+  claudeLaunchAccountLabel,
   claudePaneKey,
+  claudeRouteProjectId,
   claudeSessionRecordsLost,
   isClaudeGlobalMoveStaged,
+  projectClaudeBinding,
   recordClaudeLaunch,
   resolveClaudeLaunchBinding,
   type ClaudeLaunchScope,
@@ -26,12 +33,6 @@ type SpawnArgs = {
   env?: Record<string, string>
   resumeProviderSession?: AgentProviderSessionMetadata
 }
-
-const NOTICE_SUBJECT = {
-  pin: 'the account chosen for this session',
-  project: "this project's Claude account",
-  global: 'the Claude account selected in Orca'
-} as const
 
 /** The account a pane spawn routes `claude` to. Host panes only: WSL keeps its own selection. */
 export function resolveClaudeSpawnBinding(
@@ -62,15 +63,48 @@ export function withClaudeAccountNotice(
   env: Record<string, string> | undefined,
   spawn: ClaudeSpawnBinding
 ): Record<string, string> | undefined {
-  if (!spawn.resolved.unrecordedResume) {
+  if (!spawn.resolved.unrecordedResume || !claudeAccountNoticeWanted(spawn.scope.worktreeId)) {
     return env
   }
   const why = claudeSessionRecordsLost()
     ? "was not found (Orca's account records were unreadable and kept aside)"
     : 'was not recorded'
-  const notice = `Orca: this conversation's original Claude account ${why}; it resumes on ${NOTICE_SUBJECT[spawn.resolved.source]}.`
-  console.warn(`[claude-accounts] ${notice}`, { paneKey: spawn.scope.paneKey })
+  const label = claudeLaunchAccountLabel(spawn.resolved.binding)
+  // The log keeps no account names.
+  console.warn('[claude-accounts] Resuming a conversation without a recorded account', {
+    paneKey: spawn.scope.paneKey,
+    source: spawn.resolved.source
+  })
+  const notice = `Orca: this conversation's original Claude account ${why}; it resumes on ${label}.`
   return { ...env, [CLAUDE_ACCOUNT_NOTICE_ENV]: notice }
+}
+
+/** The pane's route: its project's when the launch follows the project (or global), so a later
+ *  project change reaches typed `claude`; otherwise the launch's own account. */
+export function claudeSpawnRoute(spawn: ClaudeSpawnBinding): ClaudeRouteTarget | null {
+  const { binding, source } = spawn.resolved
+  const repoId = claudeRouteProjectId(spawn.scope.worktreeId)
+  if (
+    repoId &&
+    source !== 'pin' &&
+    claudeAccountBindingsEqual(binding, projectClaudeBinding(spawn.scope.worktreeId))
+  ) {
+    return { kind: 'project', repoId }
+  }
+  return binding ? { kind: 'binding', binding } : null
+}
+
+/** A Claude launch reads the same route file as the pane's later typed `claude`. */
+export function withPaneClaudeRoute(
+  auth: ClaudeRuntimeAuthPreparation | null,
+  env: Record<string, string> | undefined,
+  target: ClaudeAccountSelectionTarget
+): ClaudeRuntimeAuthPreparation | null {
+  const pointer = env?.[CLAUDE_PROFILE_POINTER_ENV]
+  if (!auth || !pointer || target.runtime === 'wsl' || !auth.envPatch[CLAUDE_PROFILE_POINTER_ENV]) {
+    return auth
+  }
+  return { ...auth, envPatch: { ...auth.envPatch, [CLAUDE_PROFILE_POINTER_ENV]: pointer } }
 }
 
 /** After a spawn really started (never a reattach): remember the account it runs on, so a
