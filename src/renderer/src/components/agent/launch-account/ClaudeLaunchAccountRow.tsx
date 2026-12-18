@@ -11,6 +11,7 @@ import type {
   AgentPickerDraft,
   AgentPickerEntry
 } from '../../../../../shared/agent-launch/picker/agent-launch-picker'
+import { ClaudeAccountBadge } from '../claude-account-badge/ClaudeAccountBadge'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select'
 
 /** Repo id or `folder:<id>`; set only by launchers that pass `draft.claudeAccount` on, other pickers never show the row. */
@@ -102,6 +103,11 @@ export function ClaudeLaunchAccountRow({
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={PROJECT_VALUE}>
+            <ClaudeAccountBadge
+              accountId={
+                !binding ? 'global' : binding.kind === 'account' ? binding.accountId : null
+              }
+            />
             {repo
               ? t('agentPicker.claudeAccount.project', 'Project default ({{name}})', {
                   name: projectName
@@ -114,9 +120,13 @@ export function ClaudeLaunchAccountRow({
                   }
                 )}
           </SelectItem>
-          <SelectItem value={SYSTEM_DEFAULT_PIN}>{systemDefault}</SelectItem>
+          <SelectItem value={SYSTEM_DEFAULT_PIN}>
+            <ClaudeAccountBadge accountId={null} />
+            {systemDefault}
+          </SelectItem>
           {accounts.map((account) => (
             <SelectItem key={account.id} value={account.id}>
+              <ClaudeAccountBadge accountId={account.id} />
               {account.displayName || account.email}
             </SelectItem>
           ))}

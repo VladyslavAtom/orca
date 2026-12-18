@@ -23,6 +23,7 @@ import {
   getProviderDisplayName,
   hasUsageData
 } from '../../../../../shared/agent-usage/display/usage-provider-windows'
+import { ClaudeAccountBadge } from '@/components/agent/claude-account-badge/ClaudeAccountBadge'
 import { ProviderIcon } from './provider-usage-labels'
 import { USAGE_WARNING_PERCENT } from './usage-health-tone'
 import { UsageBar } from './usage-meter'
@@ -250,6 +251,12 @@ export function ProviderSegment({
 }: ProviderSegmentProps): React.JSX.Element {
   const t = useTranslate()
   const provider = p?.provider ?? 'claude'
+  const icon = (
+    <>
+      <ProviderIcon provider={provider} size={12} />
+      {provider === 'claude' && !hostLabel ? <ClaudeAccountBadge accountId="global" /> : null}
+    </>
+  )
   const usageFormat = useAppStoreKey('statusBarUsageFormat')
   const template = resolveStatusBarUsageTemplate(usageFormat, provider)
   const statusLabel = p ? getProviderUsageStatusLabel(p, t) : ''
@@ -286,7 +293,7 @@ export function ProviderSegment({
   if (!p || p.status === 'idle' || (p.status === 'fetching' && !hasData)) {
     return (
       <span className={`${chipClass} text-muted-foreground`}>
-        <ProviderIcon provider={provider} size={12} />
+        {icon}
         <span>{provider === 'antigravity' ? '--' : '···'}</span>
       </span>
     )
@@ -316,7 +323,7 @@ export function ProviderSegment({
     const title = [`${getProviderDisplayName(provider)} · ${chatBilling.label}`, hostLabel]
     return (
       <span className={chipClass} title={measuring ? undefined : title.filter(Boolean).join('\n')}>
-        <ProviderIcon provider={provider} size={12} />
+        {icon}
         <span>{compact ? chatBilling.short : chatBilling.name}</span>
       </span>
     )
@@ -325,7 +332,7 @@ export function ProviderSegment({
   if (p.status === 'unavailable') {
     return (
       <span className={`${chipClass} text-muted-foreground`} title={chipTitle}>
-        <ProviderIcon provider={provider} size={12} />
+        {icon}
         <span>--</span>
       </span>
     )
@@ -336,14 +343,14 @@ export function ProviderSegment({
     if (isUsageStatusNotice(p)) {
       return (
         <span className={`${chipClass} text-muted-foreground`} title={chipTitle}>
-          <ProviderIcon provider={provider} size={12} />
+          {icon}
           <span>--</span>
         </span>
       )
     }
     return (
       <span className={`${chipClass} text-muted-foreground`} title={chipTitle}>
-        <ProviderIcon provider={provider} size={12} />
+        {icon}
         <UsageErrorAlert label={description} />
       </span>
     )
@@ -353,7 +360,7 @@ export function ProviderSegment({
   if (p.status === 'error' && !hasData) {
     return (
       <span className={`${chipClass} text-muted-foreground`}>
-        <ProviderIcon provider={provider} size={12} />
+        {icon}
         {!compact && <span className="text-[11px] font-medium">{statusLabel}</span>}
       </span>
     )
@@ -383,7 +390,7 @@ export function ProviderSegment({
 
   return (
     <span className={chipClass} title={compactTitle}>
-      <ProviderIcon provider={provider} size={12} />
+      {icon}
       {!template && mode === 'verbose' && tightest && !compact ? (
         <MiniBar usedPct={clampUsedPercent(tightest.window.usedPercent)} display={display} />
       ) : null}

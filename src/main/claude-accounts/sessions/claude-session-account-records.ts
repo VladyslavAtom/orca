@@ -198,6 +198,13 @@ export class ClaudeSessionAccountRecords {
     return this.load().panes[paneKey]
   }
 
+  latestPaneOfTab(tabId: string): ClaudeSessionAccountRecord | undefined {
+    return Object.entries(this.load().panes)
+      .filter(([key]) => key.startsWith(`${tabId}:`))
+      .map(([, record]) => record)
+      .sort((a, b) => b.at - a.at)[0]
+  }
+
   conversation(sessionId: string): ClaudeSessionAccountRecord | undefined {
     return this.load().conversations[sessionId]
   }

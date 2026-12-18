@@ -13,7 +13,8 @@ const CLAUDE_ACCOUNT_IPC_CHANNELS = [
   'claudeAccounts:rename',
   'claudeAccounts:select',
   'claudeAccounts:moveUnheldRunningSessions',
-  'claudeAccounts:pinnedPaneKeys'
+  'claudeAccounts:pinnedPaneKeys',
+  'claudeAccounts:sessionAccount'
 ] as const
 
 export function registerLazyClaudeAccountHandlers(

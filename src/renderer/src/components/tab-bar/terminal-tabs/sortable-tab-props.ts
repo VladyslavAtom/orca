@@ -9,7 +9,8 @@ import type { StructuredChatTabNamingFailure } from '@/runtime/native-chat/namin
 type SortableTabModel = Pick<
   TerminalTab,
   'id' | 'worktreeId' | 'title' | 'customTitle' | 'color' | 'shellOverride' | 'launchAgent'
->
+> &
+  Partial<Pick<TerminalTab, 'ptyId'>>
 
 export type SortableTabProps = {
   tab: SortableTabModel

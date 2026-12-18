@@ -5,6 +5,10 @@ import type {
   ClaudeHostRunningSessionsMove
 } from '../../../shared/agent-accounts/managed-account-types'
 import type { ClaudeHostSelectionChange } from '../../../shared/agent-accounts/claude/claude-pane-account-folder'
+import type {
+  ClaudeAccountBinding,
+  ClaudeTabAccountQuery
+} from '../../../shared/agent-accounts/claude/claude-account-binding'
 import type { PreloadApi } from '../../api-types'
 
 export const claudeAccountsApi = {
@@ -27,6 +31,8 @@ export const claudeAccountsApi = {
   }) => ipcRenderer.invoke('claudeAccounts:select', args),
   pinnedPaneKeys: (paneKeys: string[]): Promise<string[]> =>
     ipcRenderer.invoke('claudeAccounts:pinnedPaneKeys', paneKeys),
+  sessionAccount: (query: ClaudeTabAccountQuery): Promise<ClaudeAccountBinding | null> =>
+    ipcRenderer.invoke('claudeAccounts:sessionAccount', query),
   moveUnheldRunningSessions: (args: {
     change: ClaudeHostSelectionChange
     heldPtyIds: string[]

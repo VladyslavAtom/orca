@@ -16,6 +16,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '../../ui/select'
+import { ClaudeAccountBadge } from '@/components/agent/claude-account-badge/ClaudeAccountBadge'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import type { SettingsSearchEntry } from '../search/settings-search'
 import { searchKeywordTranslator } from '../search/settings-search-keywords'
@@ -168,10 +169,12 @@ export function RepositoryClaudeAccountSection({
             </SelectItem>
             <SelectSeparator />
             <SelectItem value={SYSTEM_DEFAULT_VALUE}>
+              <ClaudeAccountBadge accountId={null} />
               {t('components.RepositoryClaudeAccountSection.systemDefault', 'System default')}
             </SelectItem>
             {accounts.map((account) => (
               <SelectItem key={account.id} value={account.id}>
+                <ClaudeAccountBadge accountId={account.id} />
                 {account.displayName || account.email}
               </SelectItem>
             ))}

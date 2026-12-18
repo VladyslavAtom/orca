@@ -294,6 +294,7 @@ export function ClaudeSwitcherForOwner({
       label={target.label}
       detail={target.detail ?? target.hint}
       active={target.active}
+      claudeTarget={hasActiveRuntimeEnvironment ? undefined : target}
       paused={
         owner.wslHostDistro === null &&
         target.runtimeTarget.runtime === 'host' &&

@@ -263,13 +263,13 @@ export function recordClaudeLaunch(
       source: resolved.source,
       ptyId,
       ...(scope.worktreeId ? { worktreeId: scope.worktreeId } : {}),
-      ...(resolved.source === 'global' ? { selection: globalSelection() } : {})
+      ...(resolved.source === 'global' ? { selection: getClaudeGlobalSelection() } : {})
     },
     resumeId
   )
 }
 
-function globalSelection(): string | null {
+export function getClaudeGlobalSelection(): string | null {
   return source?.getSettings().activeClaudeManagedAccountId ?? null
 }
 
@@ -280,7 +280,7 @@ function paneRouteUnchanged(pane: ClaudeSessionAccountRecord): boolean {
   const project = projectClaudeBinding(pane.worktreeId)
   return pane.source === 'project'
     ? claudeAccountBindingsEqual(pane.binding, project)
-    : project === null && pane.selection === globalSelection()
+    : project === null && pane.selection === getClaudeGlobalSelection()
 }
 
 /** Hook links: conversations seen in a pane get its launch account, never a new one. */
@@ -293,6 +293,24 @@ export function linkClaudeConversations(
       .filter((link) => link.agentType === undefined || link.agentType === 'claude')
       .map((link) => ({ ...link, ptyId: ptyIdForPane(link.paneKey) })),
     paneRouteUnchanged
+  )
+}
+
+/** The account a local terminal tab's Claude runs on, for display; null: not a local workspace. */
+export function claudeTabAccount(tabId: string, worktreeId: string): ClaudeAccountBinding | null {
+  const local = worktreeId.startsWith('folder:') || localProjectRepo(worktreeId) !== undefined
+  if (!source || !local) {
+    return null
+  }
+  const pane = source.records.latestPaneOfTab(tabId)
+  if (pane && paneRouteUnchanged(pane)) {
+    return pane.binding
+  }
+  // A typed `claude`: the route its shell reads now.
+  const accountId = getClaudeGlobalSelection()
+  return (
+    projectClaudeBinding(worktreeId) ??
+    (accountId ? { kind: 'account', accountId } : { kind: 'system-default' })
   )
 }
 

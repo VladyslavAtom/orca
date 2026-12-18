@@ -1,4 +1,8 @@
 import type {
+  ClaudeAccountBinding,
+  ClaudeTabAccountQuery
+} from '../../../shared/agent-accounts/claude/claude-account-binding'
+import type {
   ClaudeAccountSelectionChange,
   ClaudeHostRunningSessionsMove,
   ClaudeRateLimitAccountsState,
@@ -82,6 +86,8 @@ export type ClaudeAccountsApi = {
   /** This desktop's host moves the running Claude terminals its window doesn't hold. */
   /** Pane keys whose Claude session is bound to a project or chosen account; switches skip them. */
   pinnedPaneKeys?: (paneKeys: string[]) => Promise<string[]>
+  /** The account a local Claude tab runs on; null for other hosts. */
+  sessionAccount?: (query: ClaudeTabAccountQuery) => Promise<ClaudeAccountBinding | null>
   moveUnheldRunningSessions?: (args: {
     change: ClaudeHostSelectionChange
     heldPtyIds: string[]

@@ -55,3 +55,6 @@ export function parseClaudeAccountPin(value: string | undefined): ClaudeAccountB
   }
   return ACCOUNT_ID_RE.test(value) ? { kind: 'account', accountId: value } : null
 }
+
+/** A local tab whose Claude account is shown: a terminal, or a chat by its Orca session id. */
+export type ClaudeTabAccountQuery = { tabId: string; worktreeId: string; chatSessionId?: string }
