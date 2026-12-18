@@ -11,6 +11,7 @@ import {
 } from '../../../shared/agent-accounts/claude/claude-pane-account-folder'
 import { getRepoIdFromWorktreeId } from '../../../shared/worktree/id'
 import { makePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
+import { getPtyIdForPaneKey } from '../../ipc/pty/pane/key-state'
 import { getStoredRepoExecutionHostId } from '../../workspaces/execution-host/repo-execution-host'
 import {
   ClaudeSessionAccountRecords,
@@ -39,7 +40,7 @@ export type ResolvedClaudeLaunch = {
 
 type Source = {
   getRepos: () => readonly Repo[]
-  getSettings: () => Pick<GlobalSettings, 'claudeManagedAccounts'>
+  getSettings: () => Pick<GlobalSettings, 'claudeManagedAccounts' | 'activeClaudeManagedAccountId'>
   records: ClaudeSessionAccountRecords
   dataRoot: string
 }
@@ -117,15 +118,29 @@ function fromRecord(record: ClaudeSessionAccountRecord | undefined, globalMove: 
   return record && !(globalMove && record.source === 'global') ? record : undefined
 }
 
+/** Conversations a global switch is restarting right now: their resume takes the new selection. */
+const stagedMoves = new Set<string>()
+
+/** Held while a mover restarts the conversation; the spawn that succeeds rewrites its owner. */
+export function stageClaudeGlobalMove(sessionId: string): () => void {
+  stagedMoves.add(sessionId)
+  return () => {
+    stagedMoves.delete(sessionId)
+  }
+}
+
+export function isClaudeGlobalMoveStaged(sessionId: string | undefined): boolean {
+  return sessionId !== undefined && stagedMoves.has(sessionId)
+}
+
 /** Which account a Claude launch uses: its conversation's recorded account on resume, then the
- *  session pin, then the project, then the global selection. Never picks a substitute. */
+ *  session pick, then the pane's pin, then the project, then the global selection. Never picks a
+ *  substitute. */
 export function resolveClaudeLaunchBinding(scope: ClaudeLaunchScope): ResolvedClaudeLaunch {
   const globalMove = scope.globalMove === true
   const resumeId = scope.resume?.id
   if (resumeId) {
-    const record =
-      fromRecord(source?.records.conversation(resumeId), globalMove) ??
-      fromRecord(scope.paneKey ? source?.records.pane(scope.paneKey) : undefined, globalMove)
+    const record = fromRecord(source?.records.conversation(resumeId), globalMove)
     if (record) {
       return { binding: record.binding, source: record.source, unrecordedResume: false }
     }
@@ -138,6 +153,10 @@ export function resolveClaudeLaunchBinding(scope: ClaudeLaunchScope): ResolvedCl
   if (scope.pin) {
     return { binding: scope.pin, source: 'pin', unrecordedResume }
   }
+  const pane = scope.paneKey ? source?.records.pane(scope.paneKey) : undefined
+  if (pane?.source === 'pin') {
+    return { binding: pane.binding, source: 'pin', unrecordedResume }
+  }
   const project = projectClaudeBinding(scope.worktreeId)
   if (project) {
     return { binding: project, source: 'project', unrecordedResume }
@@ -145,18 +164,58 @@ export function resolveClaudeLaunchBinding(scope: ClaudeLaunchScope): ResolvedCl
   return { binding: null, source: 'global', unrecordedResume }
 }
 
-/** Remember what a launch ran on; `accountId` null is System default. */
+export function concreteBinding(
+  resolved: ResolvedClaudeLaunch,
+  accountId: string | null
+): ClaudeAccountBinding {
+  return (
+    resolved.binding ?? (accountId ? { kind: 'account', accountId } : { kind: 'system-default' })
+  )
+}
+
+/** A spawn that really started (not a reattach) in `ptyId`: remember what it runs on.
+ *  `accountId` null is System default. */
 export function recordClaudeLaunch(
   scope: ClaudeLaunchScope,
   resolved: ResolvedClaudeLaunch,
-  accountId: string | null
+  accountId: string | null,
+  ptyId: string
 ): void {
   if (!source || !scope.paneKey) {
     return
   }
-  const binding: ClaudeAccountBinding =
-    resolved.binding ?? (accountId ? { kind: 'account', accountId } : { kind: 'system-default' })
-  source.records.recordPane(scope.paneKey, binding, resolved.source, scope.resume?.id)
+  const binding = concreteBinding(resolved, accountId)
+  const resumeId = scope.resume?.id
+  if (resumeId && scope.globalMove && resolved.source === 'global') {
+    source.records.moveConversation(resumeId, binding)
+  }
+  source.records.recordPane(
+    scope.paneKey,
+    {
+      binding,
+      source: resolved.source,
+      ptyId,
+      ...(resolved.source === 'global' ? { selection: globalSelection() } : {})
+    },
+    resumeId
+  )
+}
+
+function globalSelection(): string | null {
+  return source?.getSettings().activeClaudeManagedAccountId ?? null
+}
+
+/** Hook links: conversations seen in a pane get its launch account, never a new one. */
+export function linkClaudeConversations(
+  links: readonly { paneKey: string; sessionId: string; agentType?: string }[],
+  ptyIdForPane: (paneKey: string) => string | undefined = getPtyIdForPaneKey
+): void {
+  source?.records.linkConversations(
+    links
+      .filter((link) => link.agentType === undefined || link.agentType === 'claude')
+      .map((link) => ({ ...link, ptyId: ptyIdForPane(link.paneKey) })),
+    globalSelection
+  )
 }
 
 /** Panes the global switcher must leave on their account. */
@@ -169,65 +228,11 @@ export function isClaudePanePinned(paneKey: string | undefined, worktreeId?: str
   return record !== undefined && record.source !== 'global'
 }
 
-/** A native chat's account: its recorded binding (bound chats only; chats on the global account
- *  follow switches, which release them), then its project, then the global selection. */
-export function resolveClaudeChatBinding(
-  chatSessionId: string,
-  workspaceId: string | undefined
-): ResolvedClaudeLaunch {
-  const record = source?.records.chat(chatSessionId)
-  if (record && record.source !== 'global') {
-    return { binding: record.binding, source: record.source, unrecordedResume: false }
-  }
-  const project = projectClaudeBinding(workspaceId)
-  return project
-    ? { binding: project, source: 'project', unrecordedResume: false }
-    : { binding: null, source: 'global', unrecordedResume: false }
-}
-
-export function recordClaudeChatLaunch(
-  chatSessionId: string,
-  resolved: ResolvedClaudeLaunch | null,
-  recipe: { route: 'managed'; accountId: string } | { route: 'system' }
-): void {
-  if (!source || !resolved) {
-    return
-  }
-  const accountId = recipe.route === 'managed' ? recipe.accountId : null
-  const binding: ClaudeAccountBinding =
-    resolved.binding ?? (accountId ? { kind: 'account', accountId } : { kind: 'system-default' })
-  source.records.recordChat(chatSessionId, binding, resolved.source)
-}
-
-/** A launch-time pick for a new chat; recorded before create so its first spawn and every resume use it. */
-export function recordClaudeChatPin(chatSessionId: string, pin: ClaudeAccountBinding): void {
-  source?.records.recordChat(chatSessionId, pin, 'pin')
-}
-
-/** Host chats only: WSL and remote chats keep their host's own selection. */
-export function claudeChatAccountBinding(record: {
-  sessionId: string
-  location: { executionHostId: string; wslDistro: string | null; workspaceId: string }
-}): ResolvedClaudeLaunch | null {
-  const { location } = record
-  return location.executionHostId === 'local' && !location.wslDistro
-    ? resolveClaudeChatBinding(record.sessionId, location.workspaceId)
-    : null
-}
-
 function statusPaneKey(paneKey: string): string {
   return paneKey.slice(paneKey.indexOf('\0') + 1)
 }
 
-/** A global switch moves this session to `accountId` (null: System default): its record follows. */
-export function recordClaudeGlobalMove(
-  paneKey: string,
-  sessionId: string,
-  accountId: string | null
-): void {
-  source?.records.moveGlobal(
-    statusPaneKey(paneKey),
-    sessionId,
-    accountId ? { kind: 'account', accountId } : { kind: 'system-default' }
-  )
+/** Whether a resume without a record may have lost it to an unreadable records file. */
+export function claudeSessionRecordsLost(): boolean {
+  return source?.records.lostRecords === true
 }

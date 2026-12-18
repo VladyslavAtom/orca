@@ -76,6 +76,7 @@ export type RuntimePtySpawnState = {
   /** What the host's MCP server list gave the pane, recorded at commit. */
   terminalMcp?: TerminalMcpPaneLaunch | null
   claudeAuth: ClaudeRuntimeAuthPreparation | null
+  commitClaudeSpawn?: (ptyId: string) => void
   shouldPersistHostSessionBinding: boolean
   hostSessionBinding:
     | {

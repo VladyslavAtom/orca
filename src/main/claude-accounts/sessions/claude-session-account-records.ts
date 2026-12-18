@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, renameSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { writeFileAtomically } from '../../filesystem/atomic-file-publication'
 import {
@@ -14,6 +14,10 @@ export type ClaudeSessionAccountRecord = {
   binding: ClaudeAccountBinding
   source: ClaudeSessionAccountSource
   at: number
+  /** Pane records: the PTY of the launch, so a hook only links conversations of that process. */
+  ptyId?: string
+  /** Global pane records: the global selection at launch (null: System default). */
+  selection?: string | null
 }
 
 type RecordsFile = {
@@ -22,9 +26,10 @@ type RecordsFile = {
   conversations: Record<string, ClaudeSessionAccountRecord>
   /** Native chats, by Orca session id. */
   chats: Record<string, ClaudeSessionAccountRecord>
+  /** Set once an unreadable file was moved aside: unrecorded resumes may have lost their record. */
+  lostRecords?: true
 }
 
-const MAX_ENTRIES = 2000
 const SOURCES: readonly ClaudeSessionAccountSource[] = ['pin', 'project', 'global']
 
 function parseRecord(value: unknown): ClaudeSessionAccountRecord | null {
@@ -33,8 +38,19 @@ function parseRecord(value: unknown): ClaudeSessionAccountRecord | null {
   }
   const binding = normalizeClaudeAccountBinding(Reflect.get(value, 'binding'))
   const source = SOURCES.find((candidate) => candidate === Reflect.get(value, 'source'))
+  if (!binding || !source) {
+    return null
+  }
   const at: unknown = Reflect.get(value, 'at')
-  return binding && source ? { binding, source, at: typeof at === 'number' ? at : 0 } : null
+  const ptyId: unknown = Reflect.get(value, 'ptyId')
+  const selection: unknown = Reflect.get(value, 'selection')
+  return {
+    binding,
+    source,
+    at: typeof at === 'number' ? at : 0,
+    ...(typeof ptyId === 'string' ? { ptyId } : {}),
+    ...(typeof selection === 'string' || selection === null ? { selection } : {})
+  }
 }
 
 function parseTable(value: unknown): Record<string, ClaudeSessionAccountRecord> {
@@ -50,60 +66,84 @@ function parseTable(value: unknown): Record<string, ClaudeSessionAccountRecord> 
   return table
 }
 
-/** Keep the newest entries; old panes and conversations age out. */
-function trim(table: Record<string, ClaudeSessionAccountRecord>): void {
-  const keys = Object.keys(table)
-  if (keys.length <= MAX_ENTRIES) {
-    return
-  }
-  keys
-    .sort((a, b) => table[a].at - table[b].at)
-    .slice(0, keys.length - MAX_ENTRIES)
-    .forEach((key) => delete table[key])
-}
-
-/** Which account each Claude pane and conversation was launched on, kept across app restarts. */
+/** Which account each Claude pane, conversation and chat was launched on, kept across app restarts. */
 export class ClaudeSessionAccountRecords {
   private data: RecordsFile | null = null
+  /** The file could not be read nor moved aside: saving would destroy it. */
+  private readOnly = false
 
   constructor(
     private readonly file: string,
     private readonly now: () => number = Date.now
   ) {}
 
+  private readParsed(): { parsed: object; lost: boolean } {
+    let text: string
+    try {
+      text = readFileSync(this.file, 'utf8')
+    } catch (error) {
+      if (isDefinitiveAbsence(error)) {
+        return { parsed: {}, lost: false }
+      }
+      console.warn('[claude-accounts] Could not read session account records:', error)
+      return { parsed: {}, lost: this.moveAside() }
+    }
+    try {
+      const json: unknown = JSON.parse(text)
+      if (json && typeof json === 'object' && !Array.isArray(json)) {
+        return { parsed: json, lost: false }
+      }
+    } catch {
+      // Corrupt: kept aside below.
+    }
+    console.warn('[claude-accounts] Session account records are corrupt; kept aside')
+    return { parsed: {}, lost: this.moveAside() }
+  }
+
+  /** True when the old file is out of the way; otherwise saves stay off. */
+  private moveAside(): boolean {
+    try {
+      renameSync(this.file, `${this.file}.corrupt-${Date.now()}`)
+    } catch (error) {
+      console.warn('[claude-accounts] Could not keep the session account records aside:', error)
+      this.readOnly = true
+    }
+    return true
+  }
+
   private load(): RecordsFile {
     if (this.data) {
       return this.data
     }
-    let parsed: object = {}
-    try {
-      const json: unknown = JSON.parse(readFileSync(this.file, 'utf8'))
-      parsed = json && typeof json === 'object' ? json : {}
-    } catch (error) {
-      if (!isDefinitiveAbsence(error)) {
-        console.warn('[claude-accounts] Could not read session account records:', error)
-      }
-    }
+    const { parsed, lost } = this.readParsed()
     this.data = {
       version: 1,
       panes: parseTable(Reflect.get(parsed, 'panes')),
       conversations: parseTable(Reflect.get(parsed, 'conversations')),
-      chats: parseTable(Reflect.get(parsed, 'chats'))
+      chats: parseTable(Reflect.get(parsed, 'chats')),
+      ...(lost || Reflect.get(parsed, 'lostRecords') === true ? { lostRecords: true } : {})
+    }
+    if (lost) {
+      this.save()
     }
     return this.data
   }
 
   private save(): void {
-    const data = this.load()
-    trim(data.panes)
-    trim(data.conversations)
-    trim(data.chats)
+    if (this.readOnly) {
+      return
+    }
     try {
       mkdirSync(dirname(this.file), { recursive: true, mode: 0o700 })
-      writeFileAtomically(this.file, JSON.stringify(data), { mode: 0o600 })
+      writeFileAtomically(this.file, JSON.stringify(this.load()), { mode: 0o600 })
     } catch (error) {
       console.warn('[claude-accounts] Could not save session account records:', error)
     }
+  }
+
+  /** Records were lost to an unreadable file, so a missing record proves nothing. */
+  get lostRecords(): boolean {
+    return this.load().lostRecords === true
   }
 
   pane(paneKey: string): ClaudeSessionAccountRecord | undefined {
@@ -118,55 +158,78 @@ export class ClaudeSessionAccountRecords {
     return this.load().chats[sessionId]
   }
 
-  recordChat(
+  /** A chat keeps the owner it was created with; replays and relaunches never change it. */
+  recordChatOnce(
     sessionId: string,
     binding: ClaudeAccountBinding,
     source: ClaudeSessionAccountSource
   ): void {
-    this.load().chats[sessionId] = { binding, source, at: this.now() }
-    this.save()
+    const data = this.load()
+    if (!data.chats[sessionId]) {
+      data.chats[sessionId] = { binding, source, at: this.now() }
+      this.save()
+    }
   }
 
+  /** A conversation's owner is written once, by the launch that started it. */
+  recordConversationOnce(
+    sessionId: string,
+    binding: ClaudeAccountBinding,
+    source: ClaudeSessionAccountSource
+  ): void {
+    const data = this.load()
+    if (!data.conversations[sessionId]) {
+      data.conversations[sessionId] = { binding, source, at: this.now() }
+      this.save()
+    }
+  }
+
+  /** The launch that really ran in this pane; its conversation, if known, keeps a first record. */
   recordPane(
     paneKey: string,
-    binding: ClaudeAccountBinding,
-    source: ClaudeSessionAccountSource,
+    record: Omit<ClaudeSessionAccountRecord, 'at'>,
     sessionId?: string
   ): void {
     const data = this.load()
-    const record = { binding, source, at: this.now() }
-    data.panes[paneKey] = record
-    if (sessionId) {
-      data.conversations[sessionId] = record
+    data.panes[paneKey] = { ...record, at: this.now() }
+    if (sessionId && !data.conversations[sessionId]) {
+      data.conversations[sessionId] = {
+        binding: record.binding,
+        source: record.source,
+        at: this.now()
+      }
     }
     this.save()
   }
 
-  /** A global switch moved this pane: it and its conversation now run on the new selection. */
-  moveGlobal(paneKey: string, sessionId: string, binding: ClaudeAccountBinding): void {
-    const data = this.load()
-    const record = { binding, source: 'global' as const, at: this.now() }
-    data.panes[paneKey] = record
-    data.conversations[sessionId] = record
+  /** A move whose restart succeeded: the conversation now runs on the new account. */
+  moveConversation(sessionId: string, binding: ClaudeAccountBinding): void {
+    this.load().conversations[sessionId] = { binding, source: 'global', at: this.now() }
     this.save()
   }
 
-  /** A hook named the conversation running in a pane: it keeps the pane's account. */
-  linkConversations(links: readonly { paneKey: string; sessionId: string }[]): void {
+  /** A hook named a conversation in a pane: an empty entry takes the pane's launch account when
+   *  the hook comes from that launch's PTY. Never overwrites. */
+  linkConversations(
+    links: readonly { paneKey: string; sessionId: string; ptyId: string | undefined }[],
+    globalSelection: () => string | null
+  ): void {
     const data = this.load()
     let changed = false
-    for (const { paneKey, sessionId } of links) {
+    for (const { paneKey, sessionId, ptyId } of links) {
       const pane = data.panes[paneKey]
-      const existing = data.conversations[sessionId]
       if (
-        pane &&
-        (!existing ||
-          existing.source !== pane.source ||
-          JSON.stringify(existing.binding) !== JSON.stringify(pane.binding))
+        !pane ||
+        data.conversations[sessionId] ||
+        !ptyId ||
+        pane.ptyId !== ptyId ||
+        // A typed `claude` after a global switch reads the new global pointer.
+        (pane.source === 'global' && pane.selection !== globalSelection())
       ) {
-        data.conversations[sessionId] = { ...pane, at: this.now() }
-        changed = true
+        continue
       }
+      data.conversations[sessionId] = { binding: pane.binding, source: pane.source, at: this.now() }
+      changed = true
     }
     if (changed) {
       this.save()

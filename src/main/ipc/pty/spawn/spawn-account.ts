@@ -15,6 +15,7 @@ export function publishSpawnAccount(
     | 'launchCommand'
     | 'antigravityLaunchAccountId'
     | 'antigravityLaunchSelectionRevision'
+    | 'commitClaudeSpawn'
     | 'deps'
   >,
   paneKey: string | null,
@@ -26,6 +27,7 @@ export function publishSpawnAccount(
   if (result.isReattach || state.stablePaneOwner) {
     return
   }
+  state.commitClaudeSpawn?.(result.id)
   const provider = resolveLaunchedAgent(state.launchCommand, args.launchAgent)
   const resume =
     !resumeArgvDropped && provider === args.launchAgent

@@ -9,6 +9,8 @@ import type { ClaudeRuntimeAuthPreparation } from '../runtime-auth/runtime-auth-
 import type { ClaudeAccountSelectionTarget } from '../selection/runtime-selection'
 import {
   claudePaneKey,
+  claudeSessionRecordsLost,
+  isClaudeGlobalMoveStaged,
   recordClaudeLaunch,
   resolveClaudeLaunchBinding,
   type ClaudeLaunchScope,
@@ -37,11 +39,11 @@ export function resolveClaudeSpawnBinding(
   target: ClaudeAccountSelectionTarget
 ): ClaudeSpawnBinding {
   const env = args.env
-  const globalMove = env?.[CLAUDE_ACCOUNT_MOVE_ENV] === '1'
+  const resume = args.resumeProviderSession
+  const globalMove = env?.[CLAUDE_ACCOUNT_MOVE_ENV] === '1' || isClaudeGlobalMoveStaged(resume?.id)
   if (env && CLAUDE_ACCOUNT_MOVE_ENV in env) {
     delete env[CLAUDE_ACCOUNT_MOVE_ENV]
   }
-  const resume = args.resumeProviderSession
   const scope: ClaudeLaunchScope = {
     worktreeId: args.worktreeId,
     paneKey: claudePaneKey(args.tabId, args.leafId),
@@ -63,16 +65,21 @@ export function withClaudeAccountNotice(
   if (!spawn.resolved.unrecordedResume) {
     return env
   }
-  const notice = `Orca: this conversation's original Claude account was not recorded; it resumes on ${NOTICE_SUBJECT[spawn.resolved.source]}.`
+  const why = claudeSessionRecordsLost()
+    ? "was not found (Orca's account records were unreadable and kept aside)"
+    : 'was not recorded'
+  const notice = `Orca: this conversation's original Claude account ${why}; it resumes on ${NOTICE_SUBJECT[spawn.resolved.source]}.`
   console.warn(`[claude-accounts] ${notice}`, { paneKey: spawn.scope.paneKey })
   return { ...env, [CLAUDE_ACCOUNT_NOTICE_ENV]: notice }
 }
 
-/** Remember the account a Claude launch, or a bound terminal, runs on. */
+/** After a spawn really started (never a reattach): remember the account it runs on, so a
+ *  failed or refused spawn leaves the records unchanged. */
 export function recordClaudeSpawn(
   spawn: ClaudeSpawnBinding,
   claudeAuth: ClaudeRuntimeAuthPreparation | null,
-  target: ClaudeAccountSelectionTarget
+  target: ClaudeAccountSelectionTarget,
+  ptyId: string
 ): void {
   if (target.runtime === 'wsl') {
     return
@@ -81,9 +88,9 @@ export function recordClaudeSpawn(
     if (claudeAuth) {
       const accountId =
         claudeAuth.provenance === 'system' ? null : (claudeAuth.readingAccount?.accountId ?? null)
-      recordClaudeLaunch(spawn.scope, spawn.resolved, accountId)
+      recordClaudeLaunch(spawn.scope, spawn.resolved, accountId, ptyId)
     } else if (spawn.resolved.binding) {
-      recordClaudeLaunch(spawn.scope, spawn.resolved, null)
+      recordClaudeLaunch(spawn.scope, spawn.resolved, null, ptyId)
     }
   } catch (error) {
     console.warn('[claude-accounts] Could not record the session account:', error)

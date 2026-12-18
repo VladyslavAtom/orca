@@ -1,25 +1,11 @@
 import {
   isClaudePanePinned,
-  recordClaudeGlobalMove
+  stageClaudeGlobalMove
 } from '../../../claude-accounts/sessions/claude-launch-binding'
-import { claudeLaunchAccountId } from '../../../../shared/agent-accounts/claude/claude-pane-account-folder'
-import type { ClaudeRateLimitAccountsState } from '../../../../shared/agent-accounts/managed-account-types'
 import type { AutomaticSwitchTerminalAdapter } from '../../../providers/accounts/automatic-switch-adapter'
 
-export { recordClaudeGlobalMove }
-
-/** The running-pane mover restarts on the account selected now; its record follows. */
-export function recordClaudeMoveToSelected(
-  paneKey: string,
-  sessionId: string,
-  selected: Pick<ClaudeRateLimitAccountsState, 'accounts' | 'activeAccountId'>
-): void {
-  recordClaudeGlobalMove(
-    paneKey,
-    sessionId,
-    claudeLaunchAccountId(selected, selected.activeAccountId)
-  )
-}
+/** A move's restart resumes on the global selection; only its successful spawn rewrites the owner. */
+export { stageClaudeGlobalMove }
 
 /** Sessions bound to a project or chosen account stay on it when the global account changes. */
 export const unpinnedClaudePane = (pane: {

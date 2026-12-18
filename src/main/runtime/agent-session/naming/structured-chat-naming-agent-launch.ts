@@ -1,4 +1,4 @@
-import { claudeChatAccountBinding } from '../../../claude-accounts/sessions/claude-launch-binding'
+import { claudeChatAccountBinding } from '../../../claude-accounts/sessions/claude-chat-account-binding'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import { requireLegacyAgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import { resolveTuiAgentLaunchEnv } from '../../../../shared/agent-launch/choices/tui-agent-launch-defaults'

@@ -1,161 +1,241 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Repo } from '../../../shared/repository/repo-types'
 import type { ClaudeManagedAccount } from '../../../shared/agent-accounts/managed-account-types'
+import { CLAUDE_ACCOUNT_PIN_ENV } from '../../../shared/agent-accounts/claude/claude-account-binding'
+import { publishSpawnAccount } from '../../ipc/pty/spawn/spawn-account'
 import {
   installClaudeLaunchBindingSource,
-  recordClaudeChatPin,
+  linkClaudeConversations,
   recordClaudeLaunch,
-  resolveClaudeChatBinding,
-  resolveClaudeLaunchBinding
+  resolveClaudeLaunchBinding,
+  stageClaudeGlobalMove
 } from './claude-launch-binding'
+import {
+  recordClaudeChatLaunch,
+  recordClaudeChatOrigin,
+  resolveClaudeChatBinding
+} from './claude-chat-account-binding'
+import { recordClaudeSpawn, resolveClaudeSpawnBinding } from './claude-spawn-binding'
 import { ClaudeSessionAccountRecords } from './claude-session-account-records'
 
-const PANE = '11111111-1111-4111-8111-111111111111'
-const PANE_KEY = `tab-1:${PANE}`
+const TAB = 'tab-1'
+const LEAF = '11111111-1111-4111-8111-111111111111'
+const PANE_KEY = `${TAB}:${LEAF}`
+const A = { kind: 'account', accountId: 'acct-a' } as const
+const B = { kind: 'account', accountId: 'acct-b' } as const
+const PROJECT_B = 'repo-1::/work/repo-1'
 
 let dataRoot: string
 let repos: Repo[]
-let accounts: ClaudeManagedAccount[]
+let active: string | null
 
-function account(id: string): ClaudeManagedAccount {
-  return {
-    id,
-    email: `${id}@example.test`,
-    managedAuthPath: join(dataRoot, 'claude-profiles', id, 'home'),
-    authMethod: 'subscription-oauth',
-    createdAt: 1,
-    updatedAt: 1,
-    lastAuthenticatedAt: 1
+// Production Store keeps its methods on the prototype (B1).
+class FakeStore {
+  getRepos(): Repo[] {
+    return repos
+  }
+  getSettings() {
+    const accounts: ClaudeManagedAccount[] = ['acct-a', 'acct-b'].map((id) => ({
+      id,
+      email: `${id}@example.test`,
+      managedAuthPath: join(dataRoot, 'claude-profiles', id, 'home'),
+      authMethod: 'subscription-oauth',
+      createdAt: 1,
+      updatedAt: 1,
+      lastAuthenticatedAt: 1
+    }))
+    return { claudeManagedAccounts: accounts, activeClaudeManagedAccountId: active }
   }
 }
 
+const recordsFile = () => join(dataRoot, 'claude-session-accounts.json')
+const reread = () => new ClaudeSessionAccountRecords(recordsFile())
+
 beforeEach(() => {
   dataRoot = mkdtempSync(join(tmpdir(), 'orca-claude-binding-'))
-  accounts = [account('acct-a'), account('acct-b')]
-  const repo: Repo = {
-    id: 'repo-1',
-    path: '/work/repo-1',
-    displayName: 'repo-1',
-    badgeColor: 'gray',
-    addedAt: 1,
-    claudeAccount: { kind: 'account', accountId: 'acct-b' }
-  }
-  repos = [repo]
-  installClaudeLaunchBindingSource(
-    { getRepos: () => repos, getSettings: () => ({ claudeManagedAccounts: accounts }) },
-    dataRoot
-  )
+  active = 'acct-a'
+  repos = [
+    {
+      id: 'repo-1',
+      path: '/work/repo-1',
+      displayName: 'repo-1',
+      badgeColor: 'gray',
+      addedAt: 1,
+      claudeAccount: B
+    }
+  ]
+  installClaudeLaunchBindingSource(new FakeStore(), dataRoot)
 })
 
 afterEach(() => {
   rmSync(dataRoot, { recursive: true, force: true })
 })
 
-describe('resolveClaudeLaunchBinding', () => {
-  it('resumes a conversation on its recorded account after the project and global change', () => {
-    const scope = { worktreeId: 'repo-2::/work/repo-2', paneKey: PANE_KEY }
-    const launched = resolveClaudeLaunchBinding(scope)
-    expect(launched.binding).toBeNull()
-    recordClaudeLaunch({ ...scope, resume: { id: 'conv-1' } }, launched, 'acct-a')
+const global = { binding: null, source: 'global', unrecordedResume: false } as const
 
-    // A fresh records reader stands in for an app relaunch.
-    const reread = new ClaudeSessionAccountRecords(join(dataRoot, 'claude-session-accounts.json'))
-    expect(reread.conversation('conv-1')?.binding).toEqual({ kind: 'account', accountId: 'acct-a' })
-
-    repos[0] = { ...repos[0], id: 'repo-2' }
-    const resumed = resolveClaudeLaunchBinding({
-      worktreeId: 'repo-2::/work/repo-2',
-      paneKey: 'tab-9:22222222-2222-4222-8222-222222222222',
-      resume: { id: 'conv-1' }
-    })
-    expect(resumed).toEqual({
-      binding: { kind: 'account', accountId: 'acct-a' },
-      source: 'global',
-      unrecordedResume: false
-    })
-  })
-
-  it('orders session pin over project over global for new launches', () => {
-    const worktreeId = 'repo-1::/work/repo-1-feature'
-    expect(resolveClaudeLaunchBinding({ worktreeId }).binding).toEqual({
-      kind: 'account',
-      accountId: 'acct-b'
-    })
-    expect(
-      resolveClaudeLaunchBinding({ worktreeId, pin: { kind: 'system-default' } }).binding
-    ).toEqual({ kind: 'system-default' })
+describe('terminal launches', () => {
+  it('reads a prototype-method store and orders pick over project over global', () => {
+    expect(resolveClaudeLaunchBinding({ worktreeId: PROJECT_B }).binding).toEqual(B)
+    expect(resolveClaudeLaunchBinding({ worktreeId: PROJECT_B, pin: A }).binding).toEqual(A)
     expect(resolveClaudeLaunchBinding({ worktreeId: 'other::/x' }).binding).toBeNull()
   })
 
-  it('keeps a legacy conversation in a removed account folder on that account, never another', () => {
-    const resolved = resolveClaudeLaunchBinding({
-      worktreeId: 'repo-1::/work/repo-1',
-      resume: {
-        id: 'conv-old',
-        transcriptPath: join(
-          dataRoot,
-          'claude-profiles',
-          'acct-gone',
-          'home',
-          'projects',
-          'p',
-          'x.jsonl'
-        )
-      }
-    })
-    expect(resolved.binding).toEqual({ kind: 'account', accountId: 'acct-gone' })
-  })
-
-  it('marks a resume with no record and no account folder as unrecorded', () => {
-    const resolved = resolveClaudeLaunchBinding({
-      worktreeId: 'repo-1::/work/repo-1',
-      resume: { id: 'conv-unknown' }
-    })
-    expect(resolved).toEqual({
-      binding: { kind: 'account', accountId: 'acct-b' },
-      source: 'project',
-      unrecordedResume: true
-    })
-  })
-
-  it('lets a global switch move a global session but not a pinned one', () => {
-    const scope = { paneKey: PANE_KEY, resume: { id: 'conv-2' } }
-    recordClaudeLaunch(
-      scope,
-      { binding: null, source: 'global', unrecordedResume: false },
-      'acct-a'
+  it('records only a spawn that really started, never a reattach or a failed one', () => {
+    const spawn = resolveClaudeSpawnBinding(
+      {
+        worktreeId: PROJECT_B,
+        tabId: TAB,
+        leafId: LEAF,
+        env: { [CLAUDE_ACCOUNT_PIN_ENV]: 'acct-a' }
+      },
+      { runtime: 'host' }
     )
-    expect(resolveClaudeLaunchBinding({ ...scope, globalMove: true }).binding).toBeNull()
+    expect(spawn.resolved.binding).toEqual(A)
+    const state: Parameters<typeof publishSpawnAccount>[0] = {
+      args: { cols: 80, rows: 24 },
+      result: { id: 'pty-1', isReattach: true },
+      stablePaneOwner: null,
+      launchCommand: undefined,
+      deps: { sendPtySpawnedToRenderer: () => {} },
+      commitClaudeSpawn: (ptyId) => recordClaudeSpawn(spawn, null, { runtime: 'host' }, ptyId)
+    }
+    publishSpawnAccount(state, null, false, null)
+    expect(reread().pane(PANE_KEY)).toBeUndefined()
 
-    recordClaudeLaunch(
-      scope,
-      { binding: { kind: 'system-default' }, source: 'pin', unrecordedResume: false },
+    publishSpawnAccount(
+      { ...state, result: { ...state.result, isReattach: false } },
+      null,
+      false,
       null
     )
-    expect(resolveClaudeLaunchBinding({ ...scope, globalMove: true }).binding).toEqual({
-      kind: 'system-default'
+    expect(reread().pane(PANE_KEY)).toMatchObject({ binding: A, source: 'pin', ptyId: 'pty-1' })
+  })
+
+  it('keeps a pane pin for every later spawn, with or without a resume id', () => {
+    recordClaudeLaunch(
+      { paneKey: PANE_KEY, pin: A },
+      { ...global, binding: A, source: 'pin' },
+      null,
+      'pty-1'
+    )
+    expect(resolveClaudeLaunchBinding({ worktreeId: PROJECT_B, paneKey: PANE_KEY })).toMatchObject({
+      binding: A,
+      source: 'pin'
     })
+    expect(
+      resolveClaudeLaunchBinding({
+        worktreeId: PROJECT_B,
+        paneKey: PANE_KEY,
+        resume: { id: 'conv-x' }
+      })
+    ).toEqual({ binding: A, source: 'pin', unrecordedResume: true })
+  })
+
+  it('never lets a pane observation overwrite a conversation owner', () => {
+    recordClaudeLaunch({ paneKey: PANE_KEY, resume: { id: 'conv-1' } }, global, 'acct-a', 'pty-1')
+    recordClaudeLaunch(
+      { worktreeId: PROJECT_B, paneKey: PANE_KEY },
+      { ...global, binding: B, source: 'project' },
+      null,
+      'pty-2'
+    )
+    const ptyOf = () => 'pty-2'
+    linkClaudeConversations(
+      [
+        { paneKey: PANE_KEY, sessionId: 'conv-1' },
+        { paneKey: PANE_KEY, sessionId: 'conv-2', agentType: 'claude' },
+        { paneKey: PANE_KEY, sessionId: 'codex-1', agentType: 'codex' }
+      ],
+      ptyOf
+    )
+    linkClaudeConversations([{ paneKey: PANE_KEY, sessionId: 'conv-3' }], () => 'pty-old')
+    const records = reread()
+    expect(records.conversation('conv-1')?.binding).toEqual(A)
+    expect(records.conversation('conv-2')?.binding).toEqual(B)
+    expect(records.conversation('codex-1')).toBeUndefined()
+    expect(records.conversation('conv-3')).toBeUndefined()
+  })
+
+  it('does not link a conversation typed after a global switch to the old launch account', () => {
+    recordClaudeLaunch({ paneKey: PANE_KEY }, global, 'acct-a', 'pty-1')
+    active = 'acct-b'
+    linkClaudeConversations([{ paneKey: PANE_KEY, sessionId: 'conv-typed' }], () => 'pty-1')
+    expect(reread().conversation('conv-typed')).toBeUndefined()
+  })
+
+  it('rewrites the owner only when the move restart spawned', () => {
+    recordClaudeLaunch({ paneKey: PANE_KEY, resume: { id: 'conv-1' } }, global, 'acct-a', 'pty-1')
+    const args = {
+      tabId: TAB,
+      leafId: LEAF,
+      resumeProviderSession: { key: 'session_id' as const, id: 'conv-1' }
+    }
+    // Busy or declined: staged, then released with no spawn.
+    stageClaudeGlobalMove('conv-1')()
+    expect(
+      resolveClaudeLaunchBinding({ paneKey: PANE_KEY, resume: { id: 'conv-1' } }).binding
+    ).toEqual(A)
+
+    const release = stageClaudeGlobalMove('conv-1')
+    const spawn = resolveClaudeSpawnBinding(args, { runtime: 'host' })
+    release()
+    expect(spawn.resolved.binding).toBeNull()
+    expect(reread().conversation('conv-1')?.binding).toEqual(A)
+    recordClaudeLaunch(spawn.scope, spawn.resolved, 'acct-b', 'pty-2')
+    expect(reread().conversation('conv-1')?.binding).toEqual(B)
   })
 })
 
-describe('resolveClaudeChatBinding', () => {
-  it('keeps a launch-time chat pin over the project after a restart', () => {
-    recordClaudeChatPin('chat-1', { kind: 'account', accountId: 'acct-a' })
-    installClaudeLaunchBindingSource(
-      { getRepos: () => repos, getSettings: () => ({ claudeManagedAccounts: accounts }) },
-      dataRoot
+describe('chats', () => {
+  it('keeps a chat on its recorded global account and shares its conversation with terminals', () => {
+    recordClaudeChatLaunch(
+      'chat-1',
+      { ...global },
+      { route: 'managed', accountId: 'acct-a' },
+      'prov-1'
     )
-    expect(resolveClaudeChatBinding('chat-1', 'repo-1::/work/repo-1')).toEqual({
-      binding: { kind: 'account', accountId: 'acct-a' },
-      source: 'pin',
-      unrecordedResume: false
+    expect(resolveClaudeChatBinding('chat-1', PROJECT_B)).toMatchObject({
+      binding: A,
+      source: 'global'
     })
-    expect(resolveClaudeChatBinding('chat-2', 'repo-1::/work/repo-1').binding).toEqual({
-      kind: 'account',
-      accountId: 'acct-b'
-    })
+    expect(
+      resolveClaudeLaunchBinding({ worktreeId: PROJECT_B, resume: { id: 'prov-1' } }).binding
+    ).toEqual(A)
+  })
+
+  it('copies the resumed or forked owner at create; a replay changes nothing', () => {
+    recordClaudeLaunch({ paneKey: PANE_KEY, resume: { id: 'conv-t' } }, global, 'acct-a', 'pty-1')
+    recordClaudeChatOrigin('chat-2', { pin: null, resumeProviderSessionId: 'conv-t' })
+    recordClaudeChatOrigin('chat-2', { pin: B })
+    recordClaudeChatOrigin('chat-3', { pin: null, forkChatSessionId: 'chat-2' })
+    expect(resolveClaudeChatBinding('chat-2', PROJECT_B).binding).toEqual(A)
+    expect(resolveClaudeChatBinding('chat-3', PROJECT_B).binding).toEqual(A)
+  })
+})
+
+describe('records file', () => {
+  it('keeps a corrupt file aside, never overwrites it, and remembers the loss', () => {
+    writeFileSync(recordsFile(), '{"conversations": {"conv-1": ')
+    const records = reread()
+    expect(records.conversation('conv-1')).toBeUndefined()
+    expect(records.lostRecords).toBe(true)
+    const aside = readdirSync(dataRoot).filter((name) => name.includes('.corrupt-'))
+    expect(aside).toHaveLength(1)
+    expect(readFileSync(join(dataRoot, aside[0]), 'utf8')).toBe('{"conversations": {"conv-1": ')
+    records.recordConversationOnce('conv-2', A, 'global')
+    expect(reread().lostRecords).toBe(true)
+    expect(reread().conversation('conv-2')?.binding).toEqual(A)
+  })
+
+  it('loads a version 1 file written before pane PTY ids', () => {
+    const old = { binding: A, source: 'pin', at: 5 }
+    writeFileSync(
+      recordsFile(),
+      JSON.stringify({ version: 1, panes: { [PANE_KEY]: old }, conversations: {} })
+    )
+    expect(reread().pane(PANE_KEY)).toEqual(old)
   })
 })

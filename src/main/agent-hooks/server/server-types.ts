@@ -132,6 +132,7 @@ export type AgentHookStatusFreshnessObservation = AgentHookStatusChangeEntry & {
 export type AgentHookProviderSessionIdentity = {
   paneKey: string
   sessionId: string
+  agentType?: EnrichedAgentHookEventPayload['payload']['agentType']
   transcriptPath?: string
   worktreeId?: string
 }

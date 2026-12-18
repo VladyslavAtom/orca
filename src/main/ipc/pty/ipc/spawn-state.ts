@@ -61,6 +61,7 @@ export type PtyIpcSpawnState = {
   launchSessionOptions?: Readonly<Record<string, SessionOptionValue>>
   isClaudeLaunch: boolean
   claudeAuth: ClaudeRuntimeAuthPreparation | null
+  commitClaudeSpawn?: (ptyId: string) => void
   terminalRuntimeOptions: {
     shellOverride?: string
     terminalWindowsWslDistro?: string | null

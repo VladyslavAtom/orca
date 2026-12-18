@@ -133,6 +133,8 @@ export async function preparePtyIpcSpawnPreflight(ctx: PtyIpcSpawnState): Promis
     ctx.isClaudeLaunch && ctx.deps.prepareClaudeAuth
       ? await ctx.deps.prepareClaudeAuth(ctx.codexSelectionTarget, claudeSpawn.resolved.binding)
       : null
-  recordClaudeSpawn(claudeSpawn, ctx.claudeAuth, ctx.codexSelectionTarget)
+  const claudeAuth = ctx.claudeAuth
+  const claudeTarget = ctx.codexSelectionTarget
+  ctx.commitClaudeSpawn = (ptyId) => recordClaudeSpawn(claudeSpawn, claudeAuth, claudeTarget, ptyId)
   ctx.spawnTiming.mark('auth')
 }

@@ -35,7 +35,7 @@ import {
   structuredAgentSessionCreateIntentFingerprint
 } from './structured-agent-session-create'
 import { parseClaudeAccountPin } from '../../../../../../shared/agent-accounts/claude/claude-account-binding'
-import { recordClaudeChatPin } from '../../../../../claude-accounts/sessions/claude-launch-binding'
+import { recordClaudeChatOrigin } from '../../../../../claude-accounts/sessions/claude-chat-account-binding'
 import { resolveUncommittedStructuredCreate } from './structured-agent-session-precommit-refusal'
 import { expectingCreatorToReadPromptSuggestions } from './structured-agent-session-creator-reads'
 import { projectReceiptDeviceAttach } from '../subscriptions/structured-agent-session-receipt-devices'
@@ -156,9 +156,16 @@ async function resolveAndCommitStructuredAgentSessionCreate(
     if (structuredAgentSessionClosedBeforeCreate(params.envelope.sessionId)) {
       return { ok: false, refusal: structuredAgentSessionClosedBeforeCreateRefusal() }
     }
-    const pin = 'claudeAccount' in params ? parseClaudeAccountPin(params.claudeAccount) : null
-    if (pin && params.agent === 'claude') {
-      recordClaudeChatPin(params.envelope.sessionId, pin)
+    if (params.agent === 'claude') {
+      recordClaudeChatOrigin(params.envelope.sessionId, {
+        pin: 'claudeAccount' in params ? parseClaudeAccountPin(params.claudeAccount) : null,
+        ...('worktree' in params && params.resumeFrom
+          ? { resumeProviderSessionId: params.resumeFrom.providerSessionId }
+          : {}),
+        ...('worktree' in params && params.forkFrom
+          ? { forkChatSessionId: params.forkFrom.sessionId }
+          : {})
+      })
     }
     const workspaceId = prepared.tab?.workspaceId
     const selects =
