@@ -96,6 +96,8 @@ export type AgentPickerDraft = {
   }
   /** The first prompt typed in the panel, set only on the launch: never part of a kept setup. */
   prompt?: string
+  /** Claude account for this launch only (account id or `system-default`); absent: the project's. */
+  claudeAccount?: string
 }
 
 export function agentPickerDraft(

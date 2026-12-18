@@ -243,6 +243,7 @@ export function buildDefaultSettings(args: {
     visibleTaskProviders: [...TASK_PROVIDERS],
     visibleTaskProvidersDefaultedForJira: true,
     defaultRepoSelection: null,
+    tasksOpenToActiveProject: true,
     defaultLinearTeamSelection: null,
     opencodeSessionCookie: '',
     opencodeWorkspaceId: '',

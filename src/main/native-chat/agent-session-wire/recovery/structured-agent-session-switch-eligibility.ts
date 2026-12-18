@@ -7,6 +7,7 @@ import {
   cancelsCut,
   isUsageLimitChatOpen
 } from './structured-agent-session-usage-limit-disposition'
+import { isClaudeChatBound } from '../../../claude-accounts/sessions/claude-chat-account-binding'
 import { usageLimitCutLaunch } from './structured-agent-session-usage-limit-relaunch'
 import { automaticSwitchCutIdentity } from '../../../providers/accounts/automatic-account-switch'
 import { buildOnwardSwitchCut } from '../../../providers/accounts/automatic-switch-onward-cuts'
@@ -37,7 +38,9 @@ export function eligibleAccountSwitchCut(
     !record ||
     (record.provider === 'antigravity' && cut.chain !== 0) ||
     record.location.executionHostId !== store.hostId ||
-    record.location.wslDistro !== null
+    record.location.wslDistro !== null ||
+    // A chat on its own account stays there; its limit is not the global account's.
+    (record.provider === 'claude' && isClaudeChatBound(record))
   ) {
     return null
   }

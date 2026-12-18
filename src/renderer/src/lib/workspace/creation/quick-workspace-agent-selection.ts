@@ -89,6 +89,11 @@ export function quickWorkspacePickerInputs(
       { surface: draft.surface, executionHostId },
       entry
     ),
-    legacyLaunchInputs: agentPickerLaunchInputs(legacyDraft, entry)
+    legacyLaunchInputs: agentPickerLaunchInputs(legacyDraft, entry),
+    ...(draft.agent === 'claude' &&
+    draft.claudeAccount &&
+    parseExecutionHostId(executionHostId)?.kind === 'local'
+      ? { claudeAccount: draft.claudeAccount }
+      : {})
   }
 }

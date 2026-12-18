@@ -1,3 +1,4 @@
+import type { ClaudeAccountBinding } from '../../../../shared/agent-accounts/claude/claude-account-binding'
 import type { ReplacedPaneOwner } from '../pane/replaced-pane-owner'
 import type { TerminalViewAttributes } from '../../../../shared/terminal/protocol/queries/terminal-view-attributes'
 import type { TerminalMcpPaneLaunch } from '../../../mcp-servers/terminal/terminal-mcp-launch'
@@ -76,6 +77,9 @@ export type RuntimePtySpawnState = {
   /** What the host's MCP server list gave the pane, recorded at commit. */
   terminalMcp?: TerminalMcpPaneLaunch | null
   claudeAuth: ClaudeRuntimeAuthPreparation | null
+  commitClaudeSpawn?: (ptyId: string) => void
+  /** The account this spawn runs on; a team leader's teammates take it. */
+  claudeSpawnAccount?: ClaudeAccountBinding | null
   shouldPersistHostSessionBinding: boolean
   hostSessionBinding:
     | {

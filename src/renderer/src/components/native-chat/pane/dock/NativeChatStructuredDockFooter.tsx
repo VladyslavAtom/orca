@@ -1,3 +1,4 @@
+import { ClaudeComposerChatProvider } from '@/components/agent/claude-account-badge/ClaudeComposerChatProvider'
 import type { RefObject } from 'react'
 import { BotServerOutageCard } from '@/components/bots/BotServerOutageCard'
 import { structuredAgentSessionDraftScopeKey } from '@/components/native-chat/drafts/native-chat-draft-scope'
@@ -50,20 +51,22 @@ export function NativeChatStructuredDockFooter({
       ) : null}
       {composerShown && <NativeChatInstallSlot install={install} inCard={setupFailedInCard} />}
       {composerShown ? (
-        <NativeChatComposer
-          ref={composerRef}
-          terminalTabId={pane.tabId}
-          paneKey={paneKey}
-          draftScopeKey={structuredAgentSessionDraftScopeKey(pane.sessionId)}
-          targetPtyId={null}
-          agent={pane.agent}
-          {...composerStopControls}
-          unavailableHint={install.unavailableHint}
-          steerHead={steerHead}
-          structuredTransport={transport}
-          notices={notices}
-          recallSource={{ messages, withoutImageMarkers: true }}
-        />
+        <ClaudeComposerChatProvider transport={transport}>
+          <NativeChatComposer
+            ref={composerRef}
+            terminalTabId={pane.tabId}
+            paneKey={paneKey}
+            draftScopeKey={structuredAgentSessionDraftScopeKey(pane.sessionId)}
+            targetPtyId={null}
+            agent={pane.agent}
+            {...composerStopControls}
+            unavailableHint={install.unavailableHint}
+            steerHead={steerHead}
+            structuredTransport={transport}
+            notices={notices}
+            recallSource={{ messages, withoutImageMarkers: true }}
+          />
+        </ClaudeComposerChatProvider>
       ) : null}
     </>
   )

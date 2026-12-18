@@ -28,6 +28,7 @@ import {
   isTerminalTabActivityLive,
   terminalTabHasUnreadActivity
 } from './terminal-tab-activity-status'
+import { ClaudeTabAccountBadge } from '@/components/agent/claude-account-badge/ClaudeAccountBadge'
 import { useTerminalTabActivity } from './use-terminal-tab-activity'
 import { CLOSE_ALL_CONTEXT_MENUS_EVENT } from '@/lib/overlay-interaction/close-all-context-menus'
 
@@ -245,6 +246,15 @@ export default function SortableTab({
         />
       )}
       <TabLeadingIcon spec={leadingIcon} isActive={isActive} />
+      {tabAgent === 'claude' || tabAgent === 'claude-agent-teams' ? (
+        <ClaudeTabAccountBadge
+          tabId={tab.id}
+          chatSessionId={nativeChat?.sessionId}
+          worktreeId={tab.worktreeId}
+          ptyId={tab.ptyId}
+          activity={activityStatus}
+        />
+      ) : null}
       {isEditing ? (
         <TabRenameInput
           ref={setRenameInputElement}

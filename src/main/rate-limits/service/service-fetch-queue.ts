@@ -13,6 +13,10 @@ type BooleanQueuedFlag =
   | 'deepseekOnlyFetchQueued'
 
 export abstract class RateLimitServiceFetchQueue extends RateLimitServiceExplicitProviderCycles {
+  /** Reads every Claude account that is not selected, unless read within `notWithinMs`. */
+  protected abstract readOtherClaudeAccounts(notWithinMs: number): void
+  protected abstract runRegularPoll(): Promise<void>
+
   private missingKimiFetchQueued = false
 
   protected clearQueuedKimiFetch(): void {

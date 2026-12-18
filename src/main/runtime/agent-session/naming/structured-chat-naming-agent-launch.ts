@@ -1,3 +1,4 @@
+import { claudeChatAccountBinding } from '../../../claude-accounts/sessions/claude-chat-account-binding'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import { requireLegacyAgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import { resolveTuiAgentLaunchEnv } from '../../../../shared/agent-launch/choices/tui-agent-launch-defaults'
@@ -36,7 +37,9 @@ export async function chatNamingAgentTarget(
       resolveTuiAgentLaunchEnv('claude', settings),
       process.platform
     )
-    const path = await resolveClaudeStructuredLaunchHome(getClaudeProfileRouter(), env, home.path)
+    const router = getClaudeProfileRouter()
+    const binding = router ? (claudeChatAccountBinding(record)?.binding ?? null) : null
+    const path = await resolveClaudeStructuredLaunchHome(router, env, home.path, binding)
     const patch = claudeConfigDirEnvPatch(path, { env })
     return { kind: 'local', cwd, env: { CLAUDE_CONFIG_DIR: undefined, ...env, ...patch } }
   }

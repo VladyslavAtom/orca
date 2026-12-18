@@ -56,7 +56,9 @@ export async function prepareGenerationTarget(
   const localEnv = await prepareLocalCommitMessageAgentEnv(
     agentId,
     deps.getAgentEnvResolvers(),
-    wslDistro ? { runtime: 'wsl', wslDistro } : { runtime: 'host' }
+    wslDistro
+      ? { runtime: 'wsl', wslDistro }
+      : { runtime: 'host', projectPath: workspace.cwd, workspaceId: workspace.worktreeId }
   )
   if (!localEnv.ok) {
     return { kind: 'env-failed' }

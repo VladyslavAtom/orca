@@ -1,3 +1,4 @@
+import { CLAUDE_ACCOUNT_MOVE_ENV } from '../../../../../shared/agent-accounts/claude/claude-account-binding'
 import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import { getConnectionIdFromState } from '@/lib/workspace/ownership/connection-owner-resolution'
 import { useAppStore } from '@/store/index'
@@ -193,7 +194,11 @@ export function buildPaneAccountRestartStartup(
   ) {
     return null
   }
-  if (resume || agent === 'claude') {
+  if (agent === 'claude') {
+    // An account switch moves it: main must not hold it on the account it was recorded on.
+    return resume && { ...resume, env: { ...resume.env, [CLAUDE_ACCOUNT_MOVE_ENV]: '1' } }
+  }
+  if (resume) {
     return resume
   }
   // Why: a fresh agy replaces whatever runs there, so the pane must still show agy, not another agent or its shell.

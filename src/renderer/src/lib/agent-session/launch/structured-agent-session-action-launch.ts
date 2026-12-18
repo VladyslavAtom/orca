@@ -35,7 +35,11 @@ export function openDeclinedTerminal(
   if (args.onHostDeclined) {
     return args.onHostDeclined(target, activate)
   }
-  const terminal = { ...args.declinedTerminal, ...(activate === false ? { activate } : {}) }
+  const terminal = {
+    ...args.declinedTerminal,
+    ...(args.target?.claudeAccount ? { claudeAccount: args.target.claudeAccount } : {}),
+    ...(activate === false ? { activate } : {})
+  }
   return openDeclinedStructuredLaunchTerminal({
     plan: args.plan,
     worktreeId,

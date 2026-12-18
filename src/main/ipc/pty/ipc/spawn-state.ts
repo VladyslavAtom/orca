@@ -1,3 +1,4 @@
+import type { ClaudeAccountBinding } from '../../../../shared/agent-accounts/claude/claude-account-binding'
 import type { PtySpawnSizeSeed } from '../spawn/spawn-options-assembly'
 import type { TerminalMcpPaneLaunch } from '../../../mcp-servers/terminal/terminal-mcp-launch'
 import type { StartupCwdFallback } from '../../../../shared/shell/launch/startup-cwd-fallback'
@@ -61,6 +62,9 @@ export type PtyIpcSpawnState = {
   launchSessionOptions?: Readonly<Record<string, SessionOptionValue>>
   isClaudeLaunch: boolean
   claudeAuth: ClaudeRuntimeAuthPreparation | null
+  commitClaudeSpawn?: (ptyId: string) => void
+  /** The account this spawn runs on; a team leader's teammates take it. */
+  claudeSpawnAccount?: ClaudeAccountBinding | null
   terminalRuntimeOptions: {
     shellOverride?: string
     terminalWindowsWslDistro?: string | null

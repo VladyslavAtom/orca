@@ -1,11 +1,16 @@
 import { defaultClaudeConfigDir, claudeConfigDirEnvPatch } from './claude-config-dir-pin'
 import type { ClaudeAccountRecipe } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-acquired-account'
+import type { ClaudeAccountBinding } from '../../../../shared/agent-accounts/claude/claude-account-binding'
 import type { ClaudeProfileRouter } from '../../../claude-accounts/profiles/routing/claude-profile-router'
 import { applyClaudeEnvPatch } from '../../../claude-accounts/runtime-auth/environment'
 import { resolveStructuredClaudeAccountHomePath } from '../../../runtime/agent-session/environment/structured-agent-account-home'
 import { CLAUDE_PROFILE_POINTER_ENV } from '../../../../shared/agent-accounts/claude/claude-profile-routing'
 import { ORCAD_WSL_HOST_ENV } from '../../../../shared/remote-runtime/serve-supervisor/orcad-server-launch-env'
 import { isWslGuestProcessAsync } from '../../../wsl/filesystem/wsl-guest-windows-drive-path'
+import {
+  boundClaudePreparation,
+  prepareBoundClaudeLaunch
+} from '../../../claude-accounts/profiles/routing/claude-profile-bound-routing'
 
 /** A WSL host has no local router; its desktop sends the profile pointer for every account choice. */
 export async function followsDesktopClaudeSelection(
@@ -25,15 +30,18 @@ export async function prepareClaudeLaunchAccount(
   router: ClaudeProfileRouter | undefined,
   env: Record<string, string>,
   recordHome: string,
-  followDesktopSelection = false
+  followDesktopSelection = false,
+  binding: ClaudeAccountBinding | null = null
 ): Promise<ClaudeAccountRecipe> {
   if (!router) {
     const home = followDesktopSelection ? defaultClaudeConfigDir(env) : recordHome
     return { route: 'system', home, configDir: env.CLAUDE_CONFIG_DIR ?? null }
   }
-  const preparation = await router.prepareLaunch()
+  const preparation = binding
+    ? await prepareBoundClaudeLaunch(router, binding)
+    : await router.prepareLaunch()
   const home =
-    preparation.provenance === 'system'
+    preparation.provenance === 'system' && !binding
       ? await resolveStructuredClaudeAccountHomePath({
           launchEnv: env,
           wslDistro: null,
@@ -52,15 +60,18 @@ export async function withClaudeLaunchAccountPin(
   router: ClaudeProfileRouter | undefined,
   env: Record<string, string>,
   recordHome: string,
-  followDesktopSelection = false
+  followDesktopSelection = false,
+  binding: ClaudeAccountBinding | null = null
 ): Promise<Record<string, string>> {
   const home = router
-    ? await resolveStructuredClaudeAccountHomePath({
-        launchEnv: env,
-        wslDistro: null,
-        purpose: 'identity',
-        getClaudeConfigDirectory: () => router.systemDefaultHome()
-      })
+    ? binding
+      ? boundClaudePreparation(router, binding).configDir
+      : await resolveStructuredClaudeAccountHomePath({
+          launchEnv: env,
+          wslDistro: null,
+          purpose: 'identity',
+          getClaudeConfigDirectory: () => router.systemDefaultHome()
+        })
     : followDesktopSelection
       ? defaultClaudeConfigDir(env)
       : recordHome

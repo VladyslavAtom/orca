@@ -18,6 +18,7 @@ import {
   getTaskEligibleRepos
 } from '../../../../../shared/work-items/task-repo-selection'
 import { stripRepoQualifiers } from '../../../../../shared/work-items/task-query'
+import { selectTaskRepoRows, withActiveProjectTaskScope } from './task-page-active-project'
 import { getTaskPageRepoSourceContext } from '@/lib/work-items/task-repo-source-context'
 import { getGitHubLandingQuery } from '../../../../../shared/work-items/task-github-search'
 
@@ -45,8 +46,21 @@ export function createUiTaskActions(set: UISliceSet, get: UISliceGet): Partial<U
     newWorkspaceDraft: null,
     openTaskPage: (data = {}, options = {}) => {
       if (!isMainWindow()) {
-        routeAppViewToMainWindow({ view: 'tasks' })
+        // Why: main applies the request with its own store, so this window's project travels along.
+        const scoped = withActiveProjectTaskScope(data, get())
+        routeAppViewToMainWindow({
+          view: 'tasks',
+          taskRepoScope: scoped.preselectedRepoId
+            ? {
+                repoId: scoped.preselectedRepoId,
+                ...(scoped.preselectedRepoHostId ? { hostId: scoped.preselectedRepoHostId } : {})
+              }
+            : null
+        })
         return
+      }
+      if (!options.activeProjectResolved) {
+        data = withActiveProjectTaskScope(data, get())
       }
       if (options.recordTasksInteraction !== false) {
         const wasTasksPreviouslyInteracted = hasFeatureInteraction(
@@ -145,7 +159,7 @@ export function createUiTaskActions(set: UISliceSet, get: UISliceGet): Partial<U
           data.preselectedRepoId,
           state.settings?.defaultRepoSelection
         )
-        const selectedRepos = eligibleRepos.filter((repo) => selection.has(repo.id))
+        const selectedRepos = selectTaskRepoRows(eligibleRepos, selection, data)
         const query = stripRepoQualifiers(
           getGitHubLandingQuery(state.taskResumeState, state.settings?.defaultTaskViewPreset)
         )

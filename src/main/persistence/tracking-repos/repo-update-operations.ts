@@ -12,6 +12,7 @@ import { normalizeRepoWorkspaceCleanupPolicy } from '../../../shared/workspace-c
 import { normalizeWorktreeVisibilitySourcePreferences } from '../../../shared/worktree/visibility/visibility-sources'
 import type { GhAccountBinding } from '../../../shared/github/accounts/account-binding'
 import { invalidateGhAccountTokenCache } from '../../github/accounts/gh-account-token'
+import { getClaudeProfileRouter } from '../../claude-accounts/profiles/routing/claude-profile-installed-router'
 import { sanitizeRepoUpdatesForPersistence } from './repo-sanitization'
 import { isFolderRepo } from '../../../shared/repository/repo-kind'
 import { findExtraFolderWorkspaceIds } from '../../workspaces/catalog/folder-workspace-meta-presence'
@@ -129,6 +130,7 @@ export class RepoUpdatePersistenceOperations {
       externalWorktreeDiscoverySuppressedAt?: Repo['externalWorktreeDiscoverySuppressedAt'] | null
       hiddenAt?: Repo['hiddenAt'] | null
       ghAccount?: GhAccountBinding | null
+      claudeAccount?: Repo['claudeAccount'] | null
       browserProfileId?: string | null
     }
   ): Repo | null {
@@ -210,13 +212,11 @@ export class RepoUpdatePersistenceOperations {
       delete repo.issueSourcePreference
       delete sanitizedUpdates.issueSourcePreference
     }
-    if ('browserProfileId' in sanitizedUpdates && sanitizedUpdates.browserProfileId == null) {
-      delete repo.browserProfileId
-      delete sanitizedUpdates.browserProfileId
-    }
-    if ('ghAccount' in sanitizedUpdates && sanitizedUpdates.ghAccount == null) {
-      delete repo.ghAccount
-      delete sanitizedUpdates.ghAccount
+    for (const key of ['browserProfileId', 'ghAccount', 'claudeAccount'] as const) {
+      if (key in sanitizedUpdates && sanitizedUpdates[key] == null) {
+        delete repo[key]
+        delete sanitizedUpdates[key]
+      }
     }
     if ('worktreeBasePath' in sanitizedUpdates && sanitizedUpdates.worktreeBasePath === undefined) {
       delete repo.worktreeBasePath
@@ -308,6 +308,11 @@ export class RepoUpdatePersistenceOperations {
     this.bumpLocalWorktreeScanGeneration(repo.id)
     this.syncProjectHostSetupCompatibilityState()
     this.scheduleSave(preservesRoutingCatalog ? { preservesRoutingCatalog: true } : undefined)
+    if ('claudeAccount' in updates) {
+      // Open terminals of this project re-read their route on the next typed `claude`. Last: the
+      // project catalog the routes read is only current after the steps above.
+      getClaudeProfileRouter()?.refreshRoutes()
+    }
     return this.hydrateRepo(repo)
   }
 }

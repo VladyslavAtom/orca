@@ -9,6 +9,7 @@ import type {
 import type { RuntimePtyWorktreeRecord } from '../../terminal/records/runtime-terminal-state-records'
 import type { OrcaRuntimeWithRestartAgentPaneInPlace } from './restart-agent-pane-in-place'
 import { AutomaticPaneHolderStore } from './automatic-pane-holders'
+import { stageClaudeGlobalMove } from './claude-pinned-automatic-panes'
 
 export type AutomaticPaneMoveDeps = {
   isSwitchingEnabled: () => boolean
@@ -115,48 +116,52 @@ export class AutomaticPaneMover {
       if (!canMoveNow()) {
         return { moved: false, reason: 'superseded' }
       }
-      const result = await this.deps.restartAgentPaneInPlace(
-        pane.pty.ptyId,
-        {
-          agent: pane.agent,
-          providerSession: pane.session,
-          alreadyAtRest: true,
-          useSelectedAccount: true,
-          assertBeforeCreate: () => {
-            if (!sameAccount()) {
-              throw new Error('pane_restart_account_changed')
-            }
-          },
-          ...(followupPrompt && {
-            followupPrompt,
-            assertBeforeFollowup: () => {
-              if (
-                (deadline !== undefined && now() >= deadline) ||
-                options?.canContinue?.() === false ||
-                !this.deps.isSwitchingEnabled() ||
-                !sameAccount()
-              ) {
-                throw new Error('startup_followup_expired')
+      const releaseClaudeMove =
+        pane.agent === 'claude' && pane.session ? stageClaudeGlobalMove(pane.session.id) : null
+      const result = await this.deps
+        .restartAgentPaneInPlace(
+          pane.pty.ptyId,
+          {
+            agent: pane.agent,
+            providerSession: pane.session,
+            alreadyAtRest: true,
+            useSelectedAccount: true,
+            assertBeforeCreate: () => {
+              if (!sameAccount()) {
+                throw new Error('pane_restart_account_changed')
               }
             },
-            ...(terminal.continueBeforePaste && {
-              followupBeforePaste: (ptyId) => terminal.continueBeforePaste!(pane, ptyId)
+            ...(followupPrompt && {
+              followupPrompt,
+              assertBeforeFollowup: () => {
+                if (
+                  (deadline !== undefined && now() >= deadline) ||
+                  options?.canContinue?.() === false ||
+                  !this.deps.isSwitchingEnabled() ||
+                  !sameAccount()
+                ) {
+                  throw new Error('startup_followup_expired')
+                }
+              },
+              ...(terminal.continueBeforePaste && {
+                followupBeforePaste: (ptyId) => terminal.continueBeforePaste!(pane, ptyId)
+              })
             })
-          })
-        },
-        async () => {
-          if (!canMoveNow()) {
-            return false
-          }
-          const check = Promise.resolve(terminal.paneStillMoves?.(pane) ?? true)
-          if (deadline === undefined) {
-            return await check
-          }
-          const result = await awaitWithinDeadline(check, deadline, now)
-          return result.ok && result.value
-        },
-        canMoveNow
-      )
+          },
+          async () => {
+            if (!canMoveNow()) {
+              return false
+            }
+            const check = Promise.resolve(terminal.paneStillMoves?.(pane) ?? true)
+            if (deadline === undefined) {
+              return await check
+            }
+            const result = await awaitWithinDeadline(check, deadline, now)
+            return result.ok && result.value
+          },
+          canMoveNow
+        )
+        .finally(() => releaseClaudeMove?.())
       if (!result.ok || result.keptOldAccount) {
         return { moved: false, reason: result.ok ? 'kept_old_account' : result.reason }
       }

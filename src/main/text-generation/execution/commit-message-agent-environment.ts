@@ -1,3 +1,10 @@
+import { resolveProjectReposForPath } from '../../github/accounts/github-project-account'
+import { claudeWorkspaceProjectBinding } from '../../claude-accounts/sessions/claude-launch-binding'
+import {
+  claudeAccountBindingsEqual,
+  normalizeClaudeAccountBinding,
+  type ClaudeAccountBinding
+} from '../../../shared/agent-accounts/claude/claude-account-binding'
 import type { ClaudeRuntimeAuthPreparation } from '../../claude-accounts/runtime-auth/runtime-auth-types'
 import { applyClaudeEnvPatch } from '../../claude-accounts/runtime-auth/environment'
 import { readShellStartupEnvVar } from '../../pty/shell-startup/shell-startup-env'
@@ -16,7 +23,8 @@ export type CommitMessageAgentEnvironmentResolvers = {
     target?: CommitMessageAgentRuntimeTarget
   ) => string | null | Promise<string | null>
   prepareForClaudeLaunch?: (
-    target?: CommitMessageAgentRuntimeTarget
+    target?: CommitMessageAgentRuntimeTarget,
+    binding?: ClaudeAccountBinding | null
   ) => Promise<ClaudeRuntimeAuthPreparation>
   /** The login-shell base env chats start from; a host-only source, never used for WSL. */
   resolveBaseEnvironment?: () => Promise<Record<string, string>>
@@ -25,6 +33,10 @@ export type CommitMessageAgentEnvironmentResolvers = {
 export type CommitMessageAgentRuntimeTarget = {
   runtime?: 'host' | 'wsl'
   wslDistro?: string | null
+  /** The checkout the text is for; a host Claude run uses its project's Claude account. */
+  projectPath?: string
+  /** The workspace the text is for; wins over the path, which cannot name folder workspaces. */
+  workspaceId?: string
 }
 
 function cloneProcessEnv(): Record<string, string> {
@@ -160,7 +172,13 @@ export async function prepareLocalCommitMessageAgentEnv(
     }
 
     if (agentId === 'claude' && resolvers.prepareForClaudeLaunch) {
-      const preparation = await resolvers.prepareForClaudeLaunch(target)
+      const binding = target.runtime === 'wsl' ? null : claudeGenerationBinding(target)
+      if (binding === 'ambiguous') {
+        // Project work must not silently run on the global account.
+        console.warn('[commit-message] Skipped Claude generation: the project account is ambiguous')
+        return { ok: false, ...textGenerationFailure('agentAccountPrepareFailed') }
+      }
+      const preparation = await resolvers.prepareForClaudeLaunch(target, binding)
       const env = applyClaudeEnvPatch({ ...base }, preparation.envPatch)
       return { ok: true, env }
     }
@@ -170,4 +188,20 @@ export async function prepareLocalCommitMessageAgentEnv(
   }
 
   return hostBase || agentId === 'claude' ? { ok: true, env: base } : { ok: true }
+}
+
+function claudeGenerationBinding(
+  target: CommitMessageAgentRuntimeTarget
+): ClaudeAccountBinding | null | 'ambiguous' {
+  const workspace = claudeWorkspaceProjectBinding(target.workspaceId)
+  if (workspace !== undefined) {
+    return workspace
+  }
+  const owners = target.projectPath
+    ? resolveProjectReposForPath({ repoPath: target.projectPath })
+    : []
+  const bindings = owners.map((repo) => normalizeClaudeAccountBinding(repo.claudeAccount))
+  return bindings.every((binding) => claudeAccountBindingsEqual(binding, bindings[0]))
+    ? (bindings[0] ?? null)
+    : 'ambiguous'
 }

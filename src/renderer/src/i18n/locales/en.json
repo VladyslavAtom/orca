@@ -3256,6 +3256,11 @@
         "worktrees": "Worktrees & files",
         "hosts": "Hosts & runtime",
         "agents": "Agent trust & browser",
+        "agentAccounts": "Agent accounts",
+        "agentAccountsDesc": "Which account each agent signs in with in this project",
+        "agentAccountsGlobal": "global",
+        "agentAccountsSystemDefault": "System default",
+        "agentAccountsRemoved": "removed account",
         "mcp": "MCP servers",
         "sourceControl": "Source Control & GitHub",
         "memberCount_one": "{{count}} member",
@@ -3395,6 +3400,13 @@
       "keyboardShortcuts": "Keyboard shortcuts",
       "privacySecurity": "Privacy & security",
       "usageAccounts": "Usage & accounts"
+    },
+    "tasks": {
+      "openToActiveProject": {
+        "title": "Open Tasks on the active project",
+        "description": "Tasks opens filtered to the project of the workspace you are in. Your saved project selection stays as it is and applies when no project is active.",
+        "keyword": "filter project"
+      }
     }
   },
   "menu": {
@@ -26864,6 +26876,19 @@
       "web": {
         "pairFromTerminal": "To pair a phone with this server, open a terminal and run `orca pair --mobile`."
       }
+    },
+    "RepositoryClaudeAccountSection": {
+      "title": "Claude account",
+      "description": "Claude Code terminals, chats and background tasks in this project use this account. Running sessions keep the account they started with.",
+      "keywordAccount": "claude account",
+      "keywordLogin": "login",
+      "keywordSubscription": "subscription",
+      "saveFailed": "Could not save the Claude account.",
+      "selectLabel": "Account",
+      "followGlobal": "Follow the global account",
+      "systemDefault": "System default",
+      "removedAccount": "Removed account",
+      "removedHint": "This account is no longer in Orca, so Claude launches in this project are refused. Choose another account."
     }
   },
   "dashboardPopout": {
@@ -30206,7 +30231,16 @@
     "openAsTerminal": "Open as terminal",
     "openIn": "Open in",
     "surfaceChat": "Chat",
-    "surfaceTerminal": "Terminal"
+    "surfaceTerminal": "Terminal",
+    "claudeAccount": {
+      "systemDefault": "System default",
+      "global": "global: {{name}}",
+      "removed": "removed account",
+      "label": "Account",
+      "project": "Project default ({{name}})",
+      "folderGlobal": "Follows the global account ({{name}})",
+      "localOnly": "A Claude account picked for one session applies only to sessions on this computer."
+    }
   },
   "automations": {
     "externalManagers": {

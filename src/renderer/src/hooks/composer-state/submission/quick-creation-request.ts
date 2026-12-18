@@ -37,6 +37,7 @@ export type QuickCreationRequestInput = {
   agentLaunchRoute?: WorktreeCreationRequest['agentLaunchRoute']
   launchInputs?: WorktreeCreationRequest['launchInputs']
   legacyLaunchInputs?: WorktreeCreationRequest['legacyLaunchInputs']
+  claudeAccount?: string
   linkedLinearIssue: string | undefined
   linkedLinearIssueWorkspaceId: string | undefined
   linkedLinearIssueOrganizationUrlKey: string | undefined
@@ -68,6 +69,7 @@ export type QuickSubmitOptions = {
   launchChoice?: AgentLaunchChoice
   launchInputs?: WorktreeCreationRequest['launchInputs']
   legacyLaunchInputs?: WorktreeCreationRequest['legacyLaunchInputs']
+  claudeAccount?: string
 }
 
 export function buildQuickCreationRequest(
@@ -117,6 +119,7 @@ export function buildQuickCreationRequest(
     ...(input.agentLaunchRoute ? { agentLaunchRoute: input.agentLaunchRoute } : {}),
     ...(input.launchInputs ? { launchInputs: input.launchInputs } : {}),
     ...(input.legacyLaunchInputs ? { legacyLaunchInputs: input.legacyLaunchInputs } : {}),
+    ...(input.claudeAccount ? { claudeAccount: input.claudeAccount } : {}),
     ...(input.creationStartup ? { creationStartup: input.creationStartup } : {}),
     ...(input.linkedLinearIssue ? { linkedLinearIssue: input.linkedLinearIssue } : {}),
     ...(input.linkedLinearIssueWorkspaceId !== undefined

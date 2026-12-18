@@ -106,7 +106,8 @@ export function initializeMainProcessRuntime(
       }
     },
     accounts: {
-      prepareClaudeAuth: (target) => core.claudeRuntimeAuth!.prepareForClaudeLaunch(target),
+      prepareClaudeAuth: (target, binding) =>
+        core.claudeRuntimeAuth!.prepareForClaudeLaunch(target, binding),
       // Provide managed Codex homes here for desktop and headless session discovery; core IPC registration is window-only.
       getAdditionalAiVaultCodexHomePaths: () =>
         core.codexRuntimeHome?.getHostCodexHomePathsForSessionDiscovery() ?? [],
@@ -241,7 +242,8 @@ export function configureRuntimeServices(
         await import('../agent-accounts/codex-launch-preparation')
       return prepareCodexRuntimeHomeForLaunch(target)
     },
-    prepareForClaudeLaunch: (target) => core.claudeRuntimeAuth!.prepareForClaudeLaunch(target),
+    prepareForClaudeLaunch: (target, binding) =>
+      core.claudeRuntimeAuth!.prepareForClaudeLaunch(target, binding),
     resolveBaseEnvironment: async () => {
       const { resolveHostAgentBaseEnvironment } =
         await import('../../runtime/agent-session/environment/structured-agent-shell-environment')

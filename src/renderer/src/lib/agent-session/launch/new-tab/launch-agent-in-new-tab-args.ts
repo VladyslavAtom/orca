@@ -28,6 +28,8 @@ export type LaunchAgentInNewTabArgs = LaunchAgentInNewTabRequest & {
   actionAgentArgs?: string
   /** The launch's saved choice; a chat seeds it and a terminal applies it as flags. */
   sessionOptions?: Readonly<Record<string, string>>
+  /** Claude account picked for this terminal session (account id or `system-default`). */
+  claudeAccount?: string
   chatSessionOptions?: Readonly<Record<string, string>>
   /** On terminals, a flag `agentArgs` sets itself wins over the inherited saved choice. */
   sessionOptionsYieldToAgentArgs?: true

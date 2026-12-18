@@ -1,4 +1,12 @@
-import { withClaudeProfileTerminalEnv } from '../../../claude-accounts/profiles/routing/claude-profile-installed-router'
+import { withClaudeProfileTerminalEnv } from '../../../claude-accounts/profiles/routing/claude-profile-terminal-env'
+import {
+  claudeSpawnRoute,
+  recordClaudeSpawn,
+  claudeSpawnAccount,
+  resolveClaudeSpawnBinding,
+  withClaudeAccountNotice,
+  withPaneClaudeRoute
+} from '../../../claude-accounts/sessions/claude-spawn-binding'
 import type { PtySpawnResult } from '../../../providers/pty/spawn-result'
 import { LocalPtyProvider } from '../../../providers/local-pty/local-pty-provider'
 import { isValidTerminalTabId } from '../../../../shared/workspace-layout/terminal-surfaces/terminal-tab-id'
@@ -108,11 +116,23 @@ export async function prepareRuntimePtySpawn(
   ctx.gitBashAvailable = target.gitBashAvailable
   ctx.wslHoldReadAnchor = target.wslHoldReadAnchor
   ctx.codexSelectionTarget = target.codexSelectionTarget
-  args.env = withClaudeProfileTerminalEnv(args.env, ctx.codexSelectionTarget)
-  ctx.claudeAuth =
+  const claudeSpawn = resolveClaudeSpawnBinding(args, ctx.codexSelectionTarget)
+  args.env = withClaudeProfileTerminalEnv(
+    withClaudeAccountNotice(args.env, claudeSpawn),
+    ctx.codexSelectionTarget,
+    claudeSpawnRoute(claudeSpawn)
+  )
+  ctx.claudeAuth = withPaneClaudeRoute(
     ctx.isClaudeLaunch && ctx.deps.prepareClaudeAuth
-      ? await ctx.deps.prepareClaudeAuth(ctx.codexSelectionTarget)
-      : null
+      ? await ctx.deps.prepareClaudeAuth(ctx.codexSelectionTarget, claudeSpawn.resolved.binding)
+      : null,
+    args.env,
+    ctx.codexSelectionTarget
+  )
+  const claudeAuth = ctx.claudeAuth
+  const claudeTarget = ctx.codexSelectionTarget
+  ctx.commitClaudeSpawn = (ptyId) => recordClaudeSpawn(claudeSpawn, claudeAuth, claudeTarget, ptyId)
+  ctx.claudeSpawnAccount = claudeSpawnAccount(claudeSpawn, claudeAuth, claudeTarget)
 
   ctx.shouldPersistHostSessionBinding = args.persistHostSessionBinding === true
   if (ctx.shouldPersistHostSessionBinding) {

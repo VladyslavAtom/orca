@@ -172,17 +172,20 @@ export function retryStructuredAgentSessionLaunchIntent(
       }
     }
   }
+  const rebuilt = buildStructuredAgentSessionLaunchIntent(
+    intent.worktreeId,
+    intent,
+    intent.agent,
+    intent.sessionId,
+    fresh ? undefined : intent.params.resumeFrom,
+    intent.seedOptions,
+    intent.params.forkFrom,
+    intent.params.tabId
+  )
+  // The account pick is the user's, like the options below: a retry keeps it.
+  rebuilt.params.claudeAccount = intent.params.claudeAccount
   return {
-    ...buildStructuredAgentSessionLaunchIntent(
-      intent.worktreeId,
-      intent,
-      intent.agent,
-      intent.sessionId,
-      fresh ? undefined : intent.params.resumeFrom,
-      intent.seedOptions,
-      intent.params.forkFrom,
-      intent.params.tabId
-    ),
+    ...rebuilt,
     forkRequiresInheritedOriginal: intent.forkRequiresInheritedOriginal,
     explicitLaunchOptions: intent.explicitLaunchOptions
   }
@@ -206,6 +209,7 @@ export function restoreStructuredAgentSessionLaunchIntent(args: {
   firstMessage?: StructuredAgentSessionFirstMessage
   optionsMode?: 'replace-model-selection'
   options?: Readonly<Record<string, string>>
+  claudeAccount?: string
   sendSelectionSupport?: boolean
   createMessageSupport?: boolean
 }): StructuredAgentSessionLaunchIntent {
@@ -231,7 +235,8 @@ export function restoreStructuredAgentSessionLaunchIntent(args: {
       ...(args.tabId ? { tabId: args.tabId } : {}),
       ...(args.firstMessage ? { firstMessage: args.firstMessage } : {}),
       ...(args.optionsMode ? { optionsMode: args.optionsMode } : {}),
-      ...(args.options ? { options: args.options } : {})
+      ...(args.options ? { options: args.options } : {}),
+      ...(args.claudeAccount ? { claudeAccount: args.claudeAccount } : {})
     },
     ...(args.createMessageSupport === undefined
       ? {}

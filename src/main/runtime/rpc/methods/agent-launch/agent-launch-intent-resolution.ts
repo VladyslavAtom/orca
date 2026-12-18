@@ -13,6 +13,7 @@ import { resolveAgentLaunchModeOnHost } from '../../../../agent-launch/agent-lau
 import { assertTuiAgentLaunchEnabled } from '../../../../agent-launch/disabled-agent-launch-refusal'
 
 import type { EarlyAgentLaunchTab } from './agent-launch-tab-publication'
+import { CLAUDE_ACCOUNT_PIN_ENV } from '../../../../../shared/agent-accounts/claude/claude-account-binding'
 
 type ResolvedAgentLaunchIntent = Omit<AgentLaunchIntent, 'sessionOptions'> & {
   sessionOptions?: Readonly<NonNullable<AgentLaunchParams['sessionOptions']>>
@@ -56,7 +57,14 @@ async function agentLaunchIntent(
     ...(params.launchSource ? { launchSource: params.launchSource } : {}),
     ...(paneKey ? { paneKey } : {}),
     ...(params.sessionId ? { sessionId: params.sessionId } : {}),
-    ...(params.accountEnv ? { accountEnv: params.accountEnv } : {}),
+    ...(params.accountEnv || params.claudeAccount
+      ? {
+          accountEnv: {
+            ...params.accountEnv,
+            ...(params.claudeAccount && { [CLAUDE_ACCOUNT_PIN_ENV]: params.claudeAccount })
+          }
+        }
+      : {}),
     ...(params.nativeChatDefault !== undefined
       ? { nativeChatDefault: params.nativeChatDefault }
       : {}),

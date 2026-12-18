@@ -3,7 +3,6 @@ import { isDirectory } from '../claude-profile-homes'
 // Keep the router setup graph out of scan workers.
 import type { ClaudeProfileRouter } from './claude-profile-router'
 import type { ClaudeWslProfileRouter } from '../wsl/claude-profile-wsl-router'
-import type { ClaudeAccountSelectionTarget } from '../../selection/runtime-selection'
 import type { ClaudeObservedConfigDirs } from './claude-observed-config-dirs'
 
 let installed: ClaudeProfileRouter | undefined
@@ -35,14 +34,6 @@ export function installClaudeWslProfileRouter(router: ClaudeWslProfileRouter | u
 
 export function getClaudeWslProfileRouter(): ClaudeWslProfileRouter | undefined {
   return installedWsl
-}
-
-export function withClaudeProfileTerminalEnv<Env extends Record<string, string> | undefined>(
-  env: Env,
-  target: ClaudeAccountSelectionTarget
-): Env | Record<string, string> {
-  const profileEnv = installed?.terminalEnv(target)
-  return profileEnv ? { ...env, ...profileEnv } : env
 }
 
 /** The user's CLAUDE_CONFIG_DIR from the login shell, folders Orca saw Claude use, and account homes. */

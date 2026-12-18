@@ -3,6 +3,12 @@ import {
   CLAUDE_AGENT_TEAMS_TMUX_DIR,
   splitTmuxCommand
 } from '../../../../shared/agent-launch/startup/claude-agent-teams-tmux-compat'
+import {
+  CLAUDE_ACCOUNT_PIN_ENV,
+  claudeAccountPinValue,
+  parseClaudeAccountPin,
+  type ClaudeAccountBinding
+} from '../../../../shared/agent-accounts/claude/claude-account-binding'
 import type { ClaudeAgentTeamsTmuxDispatcher } from './claude-agent-teams-tmux-dispatcher'
 import { resolvePathEnvKey } from '../../../pty/environment/windows-path-segment-merge'
 import { teammateMcpRelayEnv } from '../../../mcp-servers/terminal/agent-teams-teammate-mcp-env'
@@ -37,6 +43,8 @@ export class ClaudeAgentTeamsService {
     shimDir: string
     /** Absolute path only; null leaves the var unset so the shim refuses to guess a cwd-relative CLI. */
     shimBin: string | null
+    /** The leader's own Claude account (pick, pane pin, project); absent: its env's pick. */
+    leaderPin?: ClaudeAccountBinding | null
   }): AgentTeamsLaunchEnv {
     const teamId = `team-${randomUUID()}`
     const token = randomBytes(32).toString('base64url')
@@ -69,6 +77,14 @@ export class ClaudeAgentTeamsService {
       env.ORCA_ENVIRONMENT = args.baseEnv.ORCA_ENVIRONMENT
     }
     Object.assign(env, teammateMcpRelayEnv(args.baseEnv))
+    // Teammates are split from team env, not the leader's: they must run on the leader's account.
+    const leaderPin =
+      args.leaderPin === undefined
+        ? parseClaudeAccountPin(args.baseEnv[CLAUDE_ACCOUNT_PIN_ENV])
+        : args.leaderPin
+    if (leaderPin) {
+      env[CLAUDE_ACCOUNT_PIN_ENV] = claudeAccountPinValue(leaderPin)
+    }
 
     const leader: TeamPane = { fakePaneId: leaderPane, handle: args.leaderHandle, index: 0 }
     this.teams.set(teamId, {
@@ -92,10 +108,17 @@ export class ClaudeAgentTeamsService {
 
   /** A lead's spawn gave its terminal the host's MCP servers after its team was made (a plain
    *  `claude --teammate-mode auto`): its teammates get the relay env they need from it too. */
-  shareLeadMcpRelayEnv(leadEnv: Readonly<Record<string, string | undefined>>): void {
+  shareLeadMcpRelayEnv(
+    leadEnv: Readonly<Record<string, string | undefined>>,
+    leaderAccount?: ClaudeAccountBinding | null
+  ): void {
     const team = this.teams.get(leadEnv.ORCA_AGENT_TEAMS_TEAM_ID ?? '')
     if (team && team.token === leadEnv.ORCA_AGENT_TEAMS_TOKEN) {
       Object.assign(team.baseEnv, teammateMcpRelayEnv(leadEnv))
+      // The account the leader's spawn really runs on, whatever its source: teammates never differ.
+      if (leaderAccount && leadEnv.TMUX_PANE === team.leaderPane) {
+        team.baseEnv[CLAUDE_ACCOUNT_PIN_ENV] = claudeAccountPinValue(leaderAccount)
+      }
     }
   }
 

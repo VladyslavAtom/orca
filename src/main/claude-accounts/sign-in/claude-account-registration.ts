@@ -21,6 +21,8 @@ import type {
 import type { ClaudeCommandConfig } from './claude-command-process'
 import { findDuplicateClaudeAccount } from './claude-duplicate-account'
 import { invalidateClaudeLoginRenewalChecks } from '../runtime-auth/claude-login-renewal-due'
+import { getClaudeSessionAccountRecords } from '../sessions/claude-launch-binding'
+import { claudeLoginIdentity } from '../sessions/claude-login-identity'
 import {
   getClaudeSelectionTargetForAccount,
   normalizeClaudeAccountSelectionTarget,
@@ -160,6 +162,10 @@ export class ClaudeAccountRegistration {
         }
       ]
     })
+    if (!saved && scope.managedAuthRuntime === 'host') {
+      // The same login signed in again after removal gets its conversations back.
+      getClaudeSessionAccountRecords()?.remapAccount(claudeLoginIdentity(login), signIn.accountId)
+    }
     rateLimits.evictInactiveClaudeCache(signIn.accountId)
     // Publish the new folder for terminals using the selected account.
     await runtimeAuth.syncForCurrentSelection(target)

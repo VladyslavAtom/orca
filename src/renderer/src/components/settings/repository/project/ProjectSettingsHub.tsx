@@ -7,7 +7,8 @@ import {
   Plug,
   Settings2,
   ShieldCheck,
-  Terminal
+  Terminal,
+  UserRound
 } from 'lucide-react'
 import type { Project } from '../../../../../../shared/project/project-types'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
@@ -16,6 +17,7 @@ import { isFolderRepo } from '../../../../../../shared/repository/repo-kind'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { SettingsGroup } from '../../section-layout/SettingsGroup'
 import { SettingsNavigationRow } from '../../form-controls/SettingsNavigationRow'
+import { showsProjectAgentAccounts, useProjectAgentAccountsSummary } from './ProjectAgentAccounts'
 
 export type ProjectSettingsSubpage =
   | 'general'
@@ -25,6 +27,7 @@ export type ProjectSettingsSubpage =
   | 'worktrees'
   | 'hosts'
   | 'agents'
+  | 'agent-accounts'
   | 'mcp'
   | 'source-control'
 
@@ -68,6 +71,8 @@ export function getProjectSubPageTitle(subpage: ProjectSettingsSubpage, t: Trans
       return t('settings.project.hub.hosts', 'Hosts & runtime')
     case 'agents':
       return t('settings.project.hub.agents', 'Agent trust & browser')
+    case 'agent-accounts':
+      return t('settings.project.hub.agentAccounts', 'Agent accounts')
     case 'mcp':
       return t('settings.project.hub.mcp', 'MCP servers')
     case 'source-control':
@@ -123,6 +128,7 @@ export function ProjectSettingsHub({
     envSecretParts.length > 0 ? envSecretParts.join(' · ') : t('settings.project.hub.none', 'None')
 
   const hasContextRows = true
+  const agentAccountsValue = useProjectAgentAccountsSummary(repo)
 
   return (
     <div className="space-y-7">
@@ -168,6 +174,18 @@ export function ProjectSettingsHub({
               )}
               value={secretsValue}
               onClick={() => onOpenSubpage('secrets')}
+            />
+          ) : null}
+          {showsProjectAgentAccounts(repo) ? (
+            <SettingsNavigationRow
+              icon={<UserRound className="size-4" />}
+              title={t('settings.project.hub.agentAccounts', 'Agent accounts')}
+              description={t(
+                'settings.project.hub.agentAccountsDesc',
+                'Which account each agent signs in with in this project'
+              )}
+              value={agentAccountsValue}
+              onClick={() => onOpenSubpage('agent-accounts')}
             />
           ) : null}
           <SettingsNavigationRow

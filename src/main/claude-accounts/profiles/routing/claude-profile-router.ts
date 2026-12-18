@@ -17,6 +17,7 @@ import {
   CLAUDE_USER_CONFIG_DIR_ENV
 } from '../../../../shared/agent-accounts/claude/claude-profile-routing'
 import { claudeProfileMissing } from './claude-profile-launch-errors'
+import { refreshClaudeRoutes } from './claude-profile-bound-routing'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import type { ClaudeManagedAccount } from '../../../../shared/agent-accounts/managed-account-types'
 import { probeRecentClaudeCliVersion } from '../../../claude/cli-capabilities/claude-hook-event-versions'
@@ -69,11 +70,11 @@ export class ClaudeProfileRouter {
   private readonly setups = new Map<string, Promise<ClaudeProfileSetupReport>>()
   private readonly removalLock = profileLifecycle.createAccountRemovalLock()
   private readonly homesCache: ClaudeProfileHomesCache
-  private env: NodeJS.ProcessEnv
-  private readonly envReady: Promise<unknown>
-  private envResolved: boolean
+  env: NodeJS.ProcessEnv
+  readonly envReady: Promise<unknown>
+  envResolved: boolean
   constructor(
-    private readonly args: {
+    readonly args: {
       getSettings: () => ClaudeProfileRouterSettings
       dataRoot: string
       userHome?: string
@@ -169,20 +170,25 @@ export class ClaudeProfileRouter {
   }
 
   private writePointer(): boolean {
-    if (this.args.getSettings().claudeManagedAccounts.length === 0) {
-      rmSync(this.pointerPath, { force: true })
-      return false
-    }
+    const hasAccounts = this.args.getSettings().claudeManagedAccounts.length > 0
     const home = this.routedProfile()?.home ?? ''
-    // Avoid rewriting the pointer on every launch.
-    if (!existsSync(this.pointerPath) || readFileSync(this.pointerPath, 'utf8') !== home) {
+    if (!hasAccounts) {
+      rmSync(this.pointerPath, { force: true })
+    } else if (!existsSync(this.pointerPath) || readFileSync(this.pointerPath, 'utf8') !== home) {
       mkdirSync(dirname(this.pointerPath), { recursive: true, mode: 0o700 })
       writeFileAtomically(this.pointerPath, home, { mode: 0o600 })
     }
-    return true
+    // Project and account routes of open terminals follow the same changes.
+    refreshClaudeRoutes(this)
+    return hasAccounts
   }
 
-  private setUpInBackground(profile: ClaudeProfileDescriptor): void {
+  /** A project's account changed: its terminals' typed `claude` follows. */
+  refreshRoutes(): void {
+    refreshClaudeRoutes(this)
+  }
+
+  setUpInBackground(profile: ClaudeProfileDescriptor): void {
     this.setUp(profile).catch((error: unknown) => {
       console.warn('[claude-profile] Account setup failed:', error)
     })
@@ -244,7 +250,7 @@ export class ClaudeProfileRouter {
     return readUserClaudeConfigDir(this.env)
   }
 
-  private describe(accountId: string): ClaudeProfileDescriptor {
+  describe(accountId: string): ClaudeProfileDescriptor {
     return describeClaudeProfile(this.args.dataRoot, accountId, {
       executionHostId: 'local',
       runtime: 'host'
@@ -252,7 +258,7 @@ export class ClaudeProfileRouter {
   }
 
   /** Reuse in-flight setup per account. */
-  private setUp(profile: ClaudeProfileDescriptor): Promise<ClaudeProfileSetupReport> {
+  setUp(profile: ClaudeProfileDescriptor): Promise<ClaudeProfileSetupReport> {
     const running = this.setups.get(profile.accountId)
     if (running) {
       return running

@@ -21,6 +21,7 @@ import '@/diagnostics/telemetry/telemetry'
 import { tuiAgentToAgentKind } from '../../../../../shared/agent-status/identity/agent-kind'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { translate } from '@/i18n/i18n'
+import { withClaudePinEnv } from '@/lib/agent-session/launch/new-tab/launch-agent-claude-pin'
 import { requireExecutionHostPlatform } from '@/runtime/hosts/platform/execution-host-facts'
 import type { ExecutionHostPlatformFact } from '@/runtime/hosts/platform/execution-host-platform-fact'
 
@@ -36,6 +37,7 @@ export type QuickComposerStartupInput = {
   telemetrySource: WorktreeCreationRequest['telemetrySource']
   launchInputs?: WorktreeCreationRequest['launchInputs']
   route?: WorktreeCreationRequest['agentLaunchRoute']
+  claudeAccount?: string
 }
 
 export type QuickComposerStartup = {
@@ -70,6 +72,9 @@ export function buildQuickComposerStartup(input: QuickComposerStartupInput): Qui
       })
     : undefined
   const startupPlan = promptPlan?.startupPlan ?? null
+  if (startupPlan && agent && input.claudeAccount) {
+    startupPlan.env = withClaudePinEnv(startupPlan.env, agent, input.claudeAccount).env
+  }
   if (startupPlan && promptPlan?.pasteDraftAfterLaunch) {
     if (promptPlan.submitPastedPrompt) {
       startupPlan.followupPrompt = promptPlan.pasteDraftAfterLaunch

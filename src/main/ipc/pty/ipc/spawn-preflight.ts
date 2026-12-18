@@ -1,4 +1,12 @@
-import { withClaudeProfileTerminalEnv } from '../../../claude-accounts/profiles/routing/claude-profile-installed-router'
+import { withClaudeProfileTerminalEnv } from '../../../claude-accounts/profiles/routing/claude-profile-terminal-env'
+import {
+  claudeSpawnRoute,
+  recordClaudeSpawn,
+  claudeSpawnAccount,
+  resolveClaudeSpawnBinding,
+  withClaudeAccountNotice,
+  withPaneClaudeRoute
+} from '../../../claude-accounts/sessions/claude-spawn-binding'
 import { mintPtySessionId } from '../../../daemon/sessions/pty-session-id'
 import { LocalPtyProvider } from '../../../providers/local-pty/local-pty-provider'
 import {
@@ -118,10 +126,22 @@ export async function preparePtyIpcSpawnPreflight(ctx: PtyIpcSpawnState): Promis
   ctx.wslHoldReadAnchor = target.wslHoldReadAnchor
   ctx.codexSelectionTarget = target.codexSelectionTarget
   ctx.spawnTiming.mark('preflight')
-  args.env = withClaudeProfileTerminalEnv(args.env, ctx.codexSelectionTarget)
-  ctx.claudeAuth =
+  const claudeSpawn = resolveClaudeSpawnBinding(args, ctx.codexSelectionTarget)
+  args.env = withClaudeProfileTerminalEnv(
+    withClaudeAccountNotice(args.env, claudeSpawn),
+    ctx.codexSelectionTarget,
+    claudeSpawnRoute(claudeSpawn)
+  )
+  ctx.claudeAuth = withPaneClaudeRoute(
     ctx.isClaudeLaunch && ctx.deps.prepareClaudeAuth
-      ? await ctx.deps.prepareClaudeAuth(ctx.codexSelectionTarget)
-      : null
+      ? await ctx.deps.prepareClaudeAuth(ctx.codexSelectionTarget, claudeSpawn.resolved.binding)
+      : null,
+    args.env,
+    ctx.codexSelectionTarget
+  )
+  const claudeAuth = ctx.claudeAuth
+  const claudeTarget = ctx.codexSelectionTarget
+  ctx.commitClaudeSpawn = (ptyId) => recordClaudeSpawn(claudeSpawn, claudeAuth, claudeTarget, ptyId)
+  ctx.claudeSpawnAccount = claudeSpawnAccount(claudeSpawn, claudeAuth, claudeTarget)
   ctx.spawnTiming.mark('auth')
 }

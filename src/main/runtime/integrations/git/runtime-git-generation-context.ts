@@ -78,7 +78,9 @@ export function localAgentRuntimeTargetForTarget(
   target: RuntimeGitTarget
 ): CommitMessageAgentRuntimeTarget {
   const wslDistro = localGitOptionsForTarget(target).wslDistro
-  return wslDistro ? { runtime: 'wsl', wslDistro } : { runtime: 'host' }
+  return wslDistro
+    ? { runtime: 'wsl', wslDistro }
+    : { runtime: 'host', projectPath: target.worktree.path, workspaceId: target.worktree.id }
 }
 
 export function localTextGenerationTargetForTarget(

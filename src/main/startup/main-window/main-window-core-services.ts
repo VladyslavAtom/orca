@@ -80,7 +80,8 @@ async function installMainWindowCoreServices(
     automations,
     {
       prepareForCodexLaunch: prepareCodexRuntimeHomeForLaunch,
-      prepareForClaudeLaunch: (target) => claudeRuntimeAuth.prepareForClaudeLaunch(target),
+      prepareForClaudeLaunch: (target, binding) =>
+        claudeRuntimeAuth.prepareForClaudeLaunch(target, binding),
       resolveBaseEnvironment: () => resolveHostAgentBaseEnvironment(store.getSettings())
     },
     state.agentAwakeService ?? undefined,
@@ -164,7 +165,7 @@ async function installMainWindowCoreServices(
     nativeSettings,
     runtime,
     prepareCodexRuntimeHomeForLaunch,
-    (target) => claudeRuntimeAuth.prepareForClaudeLaunch(target),
+    (target, binding) => claudeRuntimeAuth.prepareForClaudeLaunch(target, binding),
     {
       prepareCodexSessionResume: async (...args) => {
         const { prepareCodexSessionResumeForLaunch } =

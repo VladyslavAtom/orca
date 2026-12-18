@@ -308,6 +308,7 @@ export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceCur
     this.claudeFetchGeneration += 1
     this.lastClaudeCheckCompletedAt = null
     this.lastInactiveClaudeFetchAt = 0
+    this.readOtherClaudeAccounts(options?.skipFetch ? Infinity : 0)
     return this.finishAccountChange('claude', outgoingAccountId, same, options?.skipFetch)
   }
 

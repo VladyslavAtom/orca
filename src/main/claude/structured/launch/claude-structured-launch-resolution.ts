@@ -1,3 +1,7 @@
+import {
+  claudeChatAccountBinding,
+  recordClaudeChatLaunch
+} from '../../../claude-accounts/sessions/claude-chat-account-binding'
 import { claudeBotSessionOptions } from './claude-bot-session-options'
 import { withSessionMcpToolsEnv } from '../../../mcp-servers/session-mcp-tools'
 import {
@@ -153,6 +157,11 @@ export function claudeStructuredLaunchPart(
     const sources = await resolveClaudeChildEnvSources(envDeps)
     const followDesktopSelection =
       !keptAccountHome && (await followsDesktopClaudeSelection(sources.overlay))
+    const chatAccount =
+      router && !keptAccountHome && !followDesktopSelection
+        ? claudeChatAccountBinding(record, providerSessionId)
+        : null
+    const binding = chatAccount?.binding ?? null
     // Overlap the version probe with remaining launch preparation.
     const probeEnv = await claudeProbeEnvAsync(sources)
     const probeLaunch = {
@@ -163,7 +172,8 @@ export function claudeStructuredLaunchPart(
         router,
         probeEnv,
         accountHome.path,
-        followDesktopSelection
+        followDesktopSelection,
+        binding
       )
     }
     const launchFlags = resolveClaudeLaunchFlags(
@@ -239,7 +249,8 @@ export function claudeStructuredLaunchPart(
       router,
       baseEnv,
       accountHome.path,
-      followDesktopSelection
+      followDesktopSelection,
+      binding
     )
     const launchHome = accountRecipe.home
     // Read the config of the account directory the spawn pins, as session acquisition does.
@@ -268,6 +279,8 @@ export function claudeStructuredLaunchPart(
         prefixArgs,
         account: accountRecipe.route === 'managed' ? 'managed' : 'system',
         accountRecipe,
+        afterSpawn: () =>
+          recordClaudeChatLaunch(record.sessionId, chatAccount, accountRecipe, providerSessionId),
         options: {
           ...CLAUDE_STRUCTURED_BASE_OPTIONS,
           ...permission,

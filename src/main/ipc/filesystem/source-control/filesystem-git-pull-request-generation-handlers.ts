@@ -143,7 +143,11 @@ export function registerFilesystemGitPullRequestGenerationHandlers(
       const localEnv = await prepareLocalCommitMessageAgentEnv(
         resolvedSettings.params.agentId,
         commitMessageAgentEnv,
-        getLocalAgentRuntimeTarget(gitOptions)
+        {
+          ...getLocalAgentRuntimeTarget(gitOptions),
+          projectPath: worktreePath,
+          workspaceId: args.worktreeId
+        }
       )
       if (!localEnv.ok) {
         return {

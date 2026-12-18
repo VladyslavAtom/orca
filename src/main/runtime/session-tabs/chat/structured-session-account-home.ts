@@ -6,6 +6,7 @@ import { structuredAgentConfiguredArgs } from '../../../native-chat/agent-launch
 import { structuredChatWorkspaceTrustDecision } from '../../../agent-launch/trust/agent-workspace-trust-spawn'
 import { OrcaRuntimeWithStructuredSessionCliWriterHost } from './structured-session-cli-writer-host'
 import {
+  agentSessionAccountHome,
   isLegacyAgentSessionAccountHome,
   type AgentSessionAccountHome
 } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
@@ -18,6 +19,8 @@ import { normalizeRuntimePathForComparison } from '../../../../shared/file-acces
 import { normalizeCodexRuntimeSelection } from '../../../codex-accounts/account-management/runtime-selection'
 import { getCompatibleSelectedCodexHomePath } from '../../../ipc/pty/host-env/codex-home'
 import { agentSessionRefusalError } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
+import { claudeChatOwnAccountHome } from '../../../claude-accounts/sessions/claude-chat-account-binding'
+import { CLAUDE_STRUCTURED_AGENT } from '../../../claude/structured/claude-structured-agent-definition'
 
 export abstract class OrcaRuntimeWithStructuredSessionAccountHome extends OrcaRuntimeWithStructuredSessionCliWriterHost {
   // Single-flight and memoized per host Codex selection so concurrent/repeated non-Codex spawns prepare once.
@@ -92,6 +95,11 @@ export abstract class OrcaRuntimeWithStructuredSessionAccountHome extends OrcaRu
       metadata?.followsSelectionBeforeFirstTurn === true && record.providerHandleChain.length === 0
     if (!metadata?.launchFollowsSelection?.() && !beforeFirstTurn) {
       return null
+    }
+    // A chat on its own account starts there whatever the global selection is.
+    const own = provider === 'claude' ? claudeChatOwnAccountHome(record, purpose) : null
+    if (own) {
+      return agentSessionAccountHome(CLAUDE_STRUCTURED_AGENT, own)
     }
     const read = this.structuredAgentAccountHomeResolver(
       provider,

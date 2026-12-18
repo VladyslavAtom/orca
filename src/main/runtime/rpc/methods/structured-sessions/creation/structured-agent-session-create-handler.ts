@@ -34,6 +34,8 @@ import {
   prepareStructuredAgentSessionCreateForWorktree,
   structuredAgentSessionCreateIntentFingerprint
 } from './structured-agent-session-create'
+import { parseClaudeAccountPin } from '../../../../../../shared/agent-accounts/claude/claude-account-binding'
+import { stageClaudeChatOrigin } from '../../../../../claude-accounts/sessions/claude-chat-account-binding'
 import { resolveUncommittedStructuredCreate } from './structured-agent-session-precommit-refusal'
 import { expectingCreatorToReadPromptSuggestions } from './structured-agent-session-creator-reads'
 import { projectReceiptDeviceAttach } from '../subscriptions/structured-agent-session-receipt-devices'
@@ -149,10 +151,22 @@ async function resolveAndCommitStructuredAgentSessionCreate(
   if ('refusal' in prepared) {
     return { ok: false, refusal: prepared.refusal }
   }
+  let settleClaudeOrigin: ((accepted: boolean) => void) | undefined
   try {
     // Nothing is created yet, so a close that came first refuses the create outright.
     if (structuredAgentSessionClosedBeforeCreate(params.envelope.sessionId)) {
       return { ok: false, refusal: structuredAgentSessionClosedBeforeCreateRefusal() }
+    }
+    if (params.agent === 'claude') {
+      settleClaudeOrigin = stageClaudeChatOrigin(params.envelope.sessionId, {
+        pin: 'claudeAccount' in params ? parseClaudeAccountPin(params.claudeAccount) : null,
+        ...('worktree' in params && params.resumeFrom
+          ? { resumeProviderSessionId: params.resumeFrom.providerSessionId }
+          : {}),
+        ...('worktree' in params && params.forkFrom
+          ? { forkChatSessionId: params.forkFrom.sessionId }
+          : {})
+      })
     }
     const workspaceId = prepared.tab?.workspaceId
     const selects =
@@ -177,11 +191,14 @@ async function resolveAndCommitStructuredAgentSessionCreate(
         ? { tabPlacement: params.tabPlacement }
         : {})
     })
+    // A refused or conflicting create leaves no owner behind; an existing one never changes.
+    settleClaudeOrigin?.(created.ok)
     if (!selects && created.ok && workspaceId && ctx.pairedDeviceId) {
       await pickForCaller(ctx, workspaceId, created.value.sessionId)
     }
     return projectReceiptDeviceAttach(created, ctx)
   } finally {
+    settleClaudeOrigin?.(false)
     await prepared.attachParams.fork?.prepared.close()
   }
 }

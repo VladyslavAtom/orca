@@ -28,6 +28,7 @@ import { RepositoryAgentTrustSection } from '../RepositoryAgentTrustSection'
 import { RepositoryBrowserProfileSection } from '../RepositoryBrowserProfileSection'
 import { RepositoryMcpSection } from '../mcp/RepositoryMcpSection'
 import { RepositoryForkSyncSection } from '../source-control/RepositoryForkSyncSection'
+import { ProjectAgentAccountsSubpage } from './ProjectAgentAccounts'
 import { RepositoryGitHubAccountSection } from '../source-control/RepositoryGitHubAccountSection'
 import { RepositorySourceControlAiSection } from '../source-control/RepositorySourceControlAiSection'
 import type { ProjectRuntimeSessionSummary } from '../runtime/repository-runtime-session-summary'
@@ -230,6 +231,9 @@ export function ProjectSettingsSubpageView(
           />
         </SettingsGroup>
       )
+      break
+    case 'agent-accounts':
+      content = <ProjectAgentAccountsSubpage repo={repo} updateRepo={updateSelectedRepo} />
       break
     case 'mcp':
       content = <RepositoryMcpSection repo={repo} />

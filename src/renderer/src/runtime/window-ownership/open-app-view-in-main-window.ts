@@ -17,7 +17,7 @@ function applyMainWindowViewRequest(request: OpenInMainWindowRequest): void {
       store.openSettingsPage()
       return
     case 'tasks':
-      store.openTaskPage()
+      openTasksFromRequest(store, request)
       return
     case 'automations':
       if (request.automationRunNavigation) {
@@ -50,6 +50,27 @@ function applyMainWindowViewRequest(request: OpenInMainWindowRequest): void {
     case 'app-update':
       store.setUpdateCardCollapsed(false)
   }
+}
+
+function openTasksFromRequest(
+  store: ReturnType<typeof useAppStore.getState>,
+  request: OpenInMainWindowRequest
+): void {
+  const scope = request.taskRepoScope
+  if (scope === undefined) {
+    store.openTaskPage()
+    return
+  }
+  // The initiating window's project wins over this window's own active one.
+  store.openTaskPage(
+    scope
+      ? {
+          preselectedRepoId: scope.repoId,
+          ...(scope.hostId ? { preselectedRepoHostId: scope.hostId } : {})
+        }
+      : {},
+    { activeProjectResolved: true }
+  )
 }
 
 /** Listen in the main window for app-wide views opened from secondary windows (project/workspace windows). */

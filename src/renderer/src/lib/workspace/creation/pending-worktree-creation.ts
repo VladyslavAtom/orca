@@ -96,6 +96,8 @@ export type WorktreeCreationRequest = {
   agentLaunchRoute?: AgentLaunchRoute
   launchInputs?: ReturnType<typeof agentPickerLaunchInputs>
   legacyLaunchInputs?: ReturnType<typeof agentPickerLaunchInputs>
+  /** Claude launch-time account pick for the new workspace's first session. */
+  claudeAccount?: string
   creationStartup?: {
     onLegacyPreparationFailure?: (error: unknown) => void
     sessionOptions?: AgentStartupPlan['sessionOptions']

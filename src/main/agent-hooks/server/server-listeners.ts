@@ -295,6 +295,7 @@ export abstract class AgentHookServerListeners extends AgentHookServerAgentIdent
         providerSessions.push({
           paneKey,
           sessionId: enriched.providerSession.id,
+          ...(enriched.payload.agentType ? { agentType: enriched.payload.agentType } : {}),
           ...(enriched.providerSession.transcriptPath
             ? { transcriptPath: enriched.providerSession.transcriptPath }
             : {}),

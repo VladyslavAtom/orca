@@ -16,6 +16,9 @@ import { resolveCodexRateLimitHomeUnlessStopped } from '../../rate-limits/provid
 import { createAccountRuntimeTargetSettingsSync } from '../../rate-limits/service/account-runtime-target-sync'
 import { resolveInactiveCodexAccounts } from '../../rate-limits/inactive-codex-accounts'
 import { normalizeClaudeRuntimeSelection } from '../../claude-accounts/selection/runtime-selection'
+import { noteClaudeGlobalSwitch } from '../../claude-accounts/sessions/claude-chat-account-binding'
+import { installClaudeLaunchBindingSource } from '../../claude-accounts/sessions/claude-launch-binding'
+import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { HOST_SYSTEM_DEFAULT_USAGE_IDS } from '../../../shared/agent-accounts/host-system-default-usage'
 import type { ClaudeStatusLineRateLimits } from '../../../shared/agent-usage/rate-limits/claude-statusline-rate-limits'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
@@ -73,9 +76,12 @@ export function createProviderAccountServices(
     options.codexAccountLifecycle
   )
   const claudeRuntimeAuth = new ClaudeRuntimeAuthService(store)
+  installClaudeLaunchBindingSource(store, getAppEnvironment().getPath('userData'))
   const claudeAccounts = new ClaudeAccountService(store, rateLimits, claudeRuntimeAuth)
   // Chats' agents (a bot's too) keep the account they launched with: idle ones restart on the new one.
+  // Only chats on global follow; a bound chat compares with its own account.
   claudeAccounts.onSelectionApplied((committed) => {
+    noteClaudeGlobalSwitch()
     void import('../../native-chat/agent-session-wire/host/structured-agent-session-account-switch')
       .then(({ releaseIdleChatsOnOtherAccount }) =>
         releaseIdleChatsOnOtherAccount(getStructuredAgentSessionHost(), 'claude', committed)

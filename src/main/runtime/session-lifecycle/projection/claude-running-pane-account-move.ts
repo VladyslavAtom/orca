@@ -1,3 +1,4 @@
+import { stageClaudeGlobalMove, unpinnedClaudePane } from './claude-pinned-automatic-panes'
 import { OrcaRuntimeWithRestartAgentPaneInPlace } from './restart-agent-pane-in-place'
 import { HEADLESS_RUNTIME_WINDOW_ID } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { isRemoteRuntimePtyId } from '../../../../shared/remote-runtime/remote-runtime-pty-id'
@@ -131,7 +132,7 @@ export abstract class OrcaRuntimeWithClaudeRunningPaneAccountMove extends OrcaRu
     const canRestartPtyIds = new Set<string>()
     let notMoved = 0
     let canRestart = 0
-    for (const pane of panes) {
+    for (const pane of panes.filter(unpinnedClaudePane)) {
       if (onlyPtyIds && !onlyPtyIds.has(pane.pty.ptyId)) {
         continue
       }
@@ -300,11 +301,12 @@ export abstract class OrcaRuntimeWithClaudeRunningPaneAccountMove extends OrcaRu
     for (let attempt = 0; attempt < 3; attempt += 1) {
       const epoch = this.claudeSelectionEpoch
       const restarting = ptyId
+      const releaseClaudeMove = stageClaudeGlobalMove(session.id)
       const result = await this.restartAgentPaneInPlace(
         restarting,
         { agent: 'claude', providerSession: session },
         () => this.claudePaneStillMoves(restarting, session, attempt > 0)
-      )
+      ).finally(releaseClaudeMove)
       if (!result.ok) {
         // After a stop (create_failed) the pane shows a failed start; a view or Start resumes it.
         console.warn('[runtime] a Claude terminal did not move to the selected account', {

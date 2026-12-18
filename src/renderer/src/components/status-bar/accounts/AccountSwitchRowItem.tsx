@@ -4,6 +4,10 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { isKeyboardOrVirtualFocus } from '@/lib/keyboard/keyboard-input-modality'
+import {
+  ClaudeRowAccountBadge,
+  type ClaudeBadgeTarget
+} from '@/components/agent/claude-account-badge/ClaudeAccountBadge'
 import { PausedAccountBadge } from '../../settings/accounts/paused-account-badge'
 
 export function AccountSwitchRowItem({
@@ -11,6 +15,7 @@ export function AccountSwitchRowItem({
   detail,
   active,
   paused = false,
+  claudeTarget,
   children,
   action,
   className,
@@ -23,6 +28,8 @@ export function AccountSwitchRowItem({
   detail?: string | null
   active: boolean
   paused?: boolean
+  /** A Claude account of this computer: its mark goes before the label. */
+  claudeTarget?: ClaudeBadgeTarget
   /** Usage shown in the fixed-width right column so rows line up. */
   children?: React.ReactNode
   /** Rendered beside the item, not inside it, so its own menu item stays separately focusable. */
@@ -67,6 +74,7 @@ export function AccountSwitchRowItem({
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-center gap-1.5">
+            {claudeTarget ? <ClaudeRowAccountBadge target={claudeTarget} /> : null}
             <span className={cn('min-w-0 truncate', paused && 'opacity-60')}>{label}</span>
             {paused ? <PausedAccountBadge keyboardOpen={keyboardFocused} /> : null}
           </span>

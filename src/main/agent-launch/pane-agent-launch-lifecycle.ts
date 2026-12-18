@@ -142,6 +142,7 @@ export async function beginPaneAgentLaunch(args: {
         : {}),
       ...(launchPreferences ? { launchPreferences } : {}),
       ...(intent.launchSource ? { launchSource: intent.launchSource } : {}),
+      ...(intent.accountEnv ? { accountEnv: { ...intent.accountEnv } } : {}),
       ...(intent.cwd ? { cwd: intent.cwd } : {}),
       ...(suppressStartupUpdatePrompt ? { suppressStartupUpdatePrompt } : {})
     },

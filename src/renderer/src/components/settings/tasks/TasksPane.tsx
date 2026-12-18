@@ -12,6 +12,7 @@ import { JiraIcon } from '@/components/icons/JiraIcon'
 import { LinearIcon } from '@/components/icons/LinearIcon'
 import { Button } from '@/components/ui/button'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
+import { TasksOpenToActiveProjectSetting } from './TasksOpenToActiveProjectSetting'
 import { CodeHostSetupSteps } from './TaskSourceCodeHostSetup'
 import { JiraSetupSteps } from './TaskSourceJiraSetup'
 import { TaskSourceLinearSetup } from './TaskSourceLinearSetup'
@@ -239,6 +240,7 @@ export function TasksPane({ settings, updateSettings }: TasksPaneProps): React.J
           )
         })}
       </SearchableSetting>
+      <TasksOpenToActiveProjectSetting settings={settings} updateSettings={updateSettings} />
 
       <p data-settings-row="" className="py-3 text-xs text-muted-foreground">
         {t(

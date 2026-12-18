@@ -1,3 +1,4 @@
+import { withoutPinnedClaudePanes } from './claude-pinned-automatic-panes'
 import {
   offHostLimitRecorder,
   type CooldownStore
@@ -124,7 +125,7 @@ export function createClaudeAutomaticTerminalAdapter(
     session: pane.session,
     ...(!pane.session || isTeam(pane.pty.ptyId) ? { cannotFollow: true } : {})
   })
-  return {
+  return withoutPinnedClaudePanes({
     agents: ['claude'],
     resumes: true,
     limit: detectClaudeTerminalUsageLimit,
@@ -197,7 +198,7 @@ export function createClaudeAutomaticTerminalAdapter(
         rt.persistedPaneAccounts?.note('claude', ptyId, accountId, context.session.id)
       }
     }
-  }
+  })
 }
 
 export function createAntigravityAutomaticTerminalAdapter(

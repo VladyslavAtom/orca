@@ -1,5 +1,7 @@
 import React from 'react'
 import { DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
+import { ClaudeLaunchAccountScope } from '../../agent/launch-account/ClaudeLaunchAccountRow'
+import { getRepoIdFromWorktreeId } from '../../../../../shared/worktree/id'
 import { ProjectedAgentMenuItems } from '../../agent/launch-menu/AgentMenuItems'
 import { OpenAgentSettingsMenuItem } from '../../agent/launch-menu/OpenAgentSettingsMenuItem'
 import { TabBarAgentPickerEntry } from '../create-entry/TabBarAgentPickerEntry'
@@ -160,9 +162,10 @@ const TabBarNewTabMenuBody = React.memo(function TabBarNewTabMenuBody({
 
   const botOffers = bot ? botHomeOffers(bot, agentMenu, sharedBot) : null
   const workspaceTabs = botOffers?.workspaceTabs ?? 'all'
+  const accountRepoId = getRepoIdFromWorktreeId(worktreeId)
 
   return (
-    <>
+    <ClaudeLaunchAccountScope.Provider value={accountRepoId}>
       {!terminalOnly && onOpenEntry ? (
         <>
           <TabBarAgentPickerEntry
@@ -245,7 +248,7 @@ const TabBarNewTabMenuBody = React.memo(function TabBarNewTabMenuBody({
           )}
         </>
       ) : null}
-    </>
+    </ClaudeLaunchAccountScope.Provider>
   )
 })
 

@@ -83,6 +83,8 @@ export type PtySpawnCommitState = {
   agentTeamsLeaderHandle?: string | null
   antigravityLaunchAccountId?: string
   antigravityLaunchSelectionRevision?: number
+  /** Records the Claude account of a spawn that really started. */
+  commitClaudeSpawn?: (ptyId: string) => void
 }
 
 /** Process facts for the common commit; hidden delivery remains transport-owned. */
