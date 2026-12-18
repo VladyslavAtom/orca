@@ -114,7 +114,7 @@ export function LandingDefaultAgentItem({
           <DropdownMenuContent
             align="end"
             sideOffset={6}
-            className="w-64"
+            className="w-72"
             // Why: the portaled menu still bubbles through React to the row, whose click launches the default.
             onClick={(event) => event.stopPropagation()}
             onCloseAutoFocus={(event) => {
@@ -127,6 +127,7 @@ export function LandingDefaultAgentItem({
                 worktreeId={worktreeId}
                 groupId={groupId}
                 onFocusTerminal={focusTerminalTabSurface}
+                setupPicker
               />
             </Suspense>
           </DropdownMenuContent>

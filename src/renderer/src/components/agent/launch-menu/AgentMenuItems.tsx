@@ -5,7 +5,7 @@ import {
   isAgentMenuZeroReady,
   listAgentMenuRows
 } from '../../../../../shared/agent-launch/picker/agent-launch-picker-listing'
-import React from 'react'
+import React, { useState } from 'react'
 import { TabAgentSurfaceChoiceRow } from './TabAgentSurfaceChoiceRow'
 import { OpenAgentSettingsMenuItem } from './OpenAgentSettingsMenuItem'
 import {
@@ -42,19 +42,39 @@ import {
 } from './use-tab-agent-menu-launch'
 import { ClaudeLaunchAccountScope } from '../launch-account/ClaudeLaunchAccountRow'
 import { getRepoIdFromWorktreeId } from '../../../../../shared/worktree/id'
+import { useAgentLaunchPickerInventorySource } from '../use-agent-launch-picker-inventory'
 
 export { useTabAgentMenuLaunch, type QuickLaunchAgentMenuItemsProps }
 export { AgentMenuLoadingRows }
 
-function QuickLaunchAgentMenuItemsInner(props: QuickLaunchAgentMenuItemsProps): React.JSX.Element {
+function QuickLaunchAgentMenuItemsInner({
+  setupPicker = false,
+  ...props
+}: QuickLaunchAgentMenuItemsProps & {
+  /** Setup-capable picker (model, permissions, Claude account) like the tab-bar + menu. */
+  setupPicker?: boolean
+}): React.JSX.Element {
   useUiLanguageRevision()
   const detectionTarget = useAgentDetectionTargetForWorktree(props.worktreeId)
   const model = useNewTabAgentMenuRows(props.worktreeId, true, detectionTarget)
   const runLaunch = useTabAgentMenuLaunch(props)
+  const [selectedPickerAgent, selectPickerAgent] = useState<AgentPickerEntry['agent']>()
+  const pickerInventory = useAgentLaunchPickerInventorySource(
+    props.worktreeId,
+    model,
+    setupPicker,
+    selectedPickerAgent
+  )
   const repoId = getRepoIdFromWorktreeId(props.worktreeId)
   return (
     <ClaudeLaunchAccountScope.Provider value={repoId}>
-      <ProjectedAgentMenuItems {...props} model={model} runLaunch={runLaunch} />
+      <ProjectedAgentMenuItems
+        {...props}
+        model={model}
+        runLaunch={runLaunch}
+        pickerInventory={setupPicker ? pickerInventory : undefined}
+        onSelectPickerAgent={setupPicker ? selectPickerAgent : undefined}
+      />
     </ClaudeLaunchAccountScope.Provider>
   )
 }
