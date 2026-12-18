@@ -80,7 +80,7 @@ export function localAgentRuntimeTargetForTarget(
   const wslDistro = localGitOptionsForTarget(target).wslDistro
   return wslDistro
     ? { runtime: 'wsl', wslDistro }
-    : { runtime: 'host', projectPath: target.worktree.path }
+    : { runtime: 'host', projectPath: target.worktree.path, workspaceId: target.worktree.id }
 }
 
 export function localTextGenerationTargetForTarget(

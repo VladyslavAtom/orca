@@ -170,12 +170,13 @@ export abstract class OrcaRuntimeWithResolveTerminalSplitSourceAuthority extends
       ...process.env,
       ...args.baseEnv
     }
-    // The leader runs on its pane's account: session pin, then the pane's project.
-    const binding = resolveClaudeLaunchBinding({
+    // The leader runs on its pane's account: session pin, pane pin record, then the project.
+    const leader = resolveClaudeLaunchBinding({
       worktreeId: this.getTerminalWorktreeIdForHandle(args.handle) ?? undefined,
       paneKey: args.paneKey,
       pin: parseClaudeAccountPin(args.baseEnv?.[CLAUDE_ACCOUNT_PIN_ENV])
-    }).binding
+    })
+    const binding = leader.binding
     const auth =
       args.prepareAuth && this.prepareClaudeAuth
         ? await this.prepareClaudeAuth(undefined, binding)
@@ -189,7 +190,8 @@ export abstract class OrcaRuntimeWithResolveTerminalSplitSourceAuthority extends
       leaderHandle: args.handle,
       baseEnv,
       shimDir,
-      shimBin
+      shimBin,
+      leaderPin: leader.source === 'pin' ? binding : null
     })
     const env = auth ? { ...auth.envPatch, ...launch.env } : launch.env
     return { env }

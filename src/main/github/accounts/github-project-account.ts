@@ -59,6 +59,13 @@ export function resolveProjectRepoForPath(
   return matches?.length === 1 ? matches[0] : null
 }
 
+/** Every project that owns a path; more than one means ownership is ambiguous. */
+export function resolveProjectReposForPath(
+  context: Pick<GitHubRepoContext, 'repoPath' | 'connectionId' | 'wslDistro'>
+): readonly Repo[] {
+  return matchProjectRepos(context) ?? []
+}
+
 function matchProjectRepos(
   context: Pick<GitHubRepoContext, 'repoPath' | 'connectionId' | 'wslDistro'>
 ): Repo[] | null {

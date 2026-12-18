@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Repo } from '../../../shared/repository/repo-types'
+import type { FolderWorkspace } from '../../../shared/folder-workspaces/folder-workspace-types'
+import type { ProjectHostSetup } from '../../../shared/project/project-types'
 import type { ClaudeManagedAccount } from '../../../shared/agent-accounts/managed-account-types'
 import { CLAUDE_ACCOUNT_PIN_ENV } from '../../../shared/agent-accounts/claude/claude-account-binding'
 import { publishSpawnAccount } from '../../ipc/pty/spawn/spawn-account'
@@ -32,12 +34,20 @@ const PROJECT_B = 'repo-1::/work/repo-1'
 
 let dataRoot: string
 let repos: Repo[]
+let folders: Pick<FolderWorkspace, 'id' | 'projectId'>[]
+let setups: Pick<ProjectHostSetup, 'projectId' | 'repoId' | 'hostId' | 'memberId'>[]
 let active: string | null
 
 // Production Store keeps its methods on the prototype (B1).
 class FakeStore {
   getRepos(): Repo[] {
     return repos
+  }
+  getFolderWorkspace(id: string) {
+    return folders.find((folder) => folder.id === id)
+  }
+  getProjectHostSetups() {
+    return setups
   }
   getSettings() {
     const accounts: ClaudeManagedAccount[] = ['acct-a', 'acct-b'].map((id) => ({
@@ -59,6 +69,8 @@ const reread = () => new ClaudeSessionAccountRecords(recordsFile())
 beforeEach(() => {
   dataRoot = mkdtempSync(join(tmpdir(), 'orca-claude-binding-'))
   active = 'acct-a'
+  folders = []
+  setups = []
   repos = [
     {
       id: 'repo-1',
@@ -86,6 +98,21 @@ describe('terminal launches', () => {
     expect(resolveClaudeLaunchBinding({ worktreeId: PROJECT_B }).binding).toEqual(B)
     expect(resolveClaudeLaunchBinding({ worktreeId: PROJECT_B, pin: A }).binding).toEqual(A)
     expect(resolveClaudeLaunchBinding({ worktreeId: 'other::/x' }).binding).toBeNull()
+  })
+
+  it("resolves a folder workspace through its project's anchor repo, else global", () => {
+    folders = [{ id: 'f1', projectId: 'p1' }, { id: 'f2' }, { id: 'f3', projectId: 'p2' }]
+    setups = [
+      { projectId: 'p1', repoId: 'repo-1', hostId: 'local' },
+      { projectId: 'p1', repoId: 'repo-2', hostId: 'local', memberId: 'm2' },
+      { projectId: 'p2', repoId: 'repo-1', hostId: 'local', memberId: 'm1' },
+      { projectId: 'p2', repoId: 'repo-2', hostId: 'local', memberId: 'm2' }
+    ]
+    repos.push({ ...repos[0], id: 'repo-2', path: '/work/repo-2', claudeAccount: A })
+    expect(resolveClaudeLaunchBinding({ worktreeId: 'folder:f1' }).binding).toEqual(B)
+    expect(resolveClaudeLaunchBinding({ worktreeId: 'folder:f2' }).binding).toBeNull()
+    // No single anchor: never an arbitrary member's account.
+    expect(resolveClaudeLaunchBinding({ worktreeId: 'folder:f3' }).binding).toBeNull()
   })
 
   it('records only a spawn that really started, never a reattach or a failed one', () => {

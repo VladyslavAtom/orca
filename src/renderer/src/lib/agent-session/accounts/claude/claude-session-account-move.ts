@@ -1,7 +1,7 @@
 /** Find sessions affected by account selection; resume preserves the session while launch reads the newly selected account folder. */
 import { useAppStore } from '@/store/index'
 import { makePaneKey } from '../../../../../../shared/workspace-layout/stable-pane-id'
-import { getRepoIdFromWorktreeId } from '../../../../../../shared/worktree/id'
+import { claudeAccountRepoForWorkspace } from '../../../../../../shared/agent-accounts/claude/claude-account-workspace-repo'
 import { normalizeCodexAccountSelectionTarget } from '../../../../../../shared/agent-accounts/codex/codex-selection-lane'
 import type { CodexAccountSelectionTarget } from '../../../../../../shared/agent-accounts/codex/codex-selection-lane'
 import { resolveAgentAccountRestartResumeStartup } from '../agent-account-restart-startup'
@@ -153,8 +153,13 @@ async function pinnedClaudePaneKeys(
   const unknown: string[] = []
   for (const pane of panes) {
     const key = makePaneKey(pane.tabId, pane.leafId)
-    const repoId = getRepoIdFromWorktreeId(pane.worktreeId)
-    if (state.repos.some((repo) => repo.id === repoId && repo.claudeAccount)) {
+    const repo = claudeAccountRepoForWorkspace(pane.worktreeId, {
+      repos: state.repos,
+      folderWorkspace: (id) => state.folderWorkspaces.find((folder) => folder.id === id),
+      projectHostSetups: state.projectHostSetups,
+      isLocal: () => true
+    })
+    if (repo?.claudeAccount) {
       pinned.add(key)
     } else {
       unknown.push(key)

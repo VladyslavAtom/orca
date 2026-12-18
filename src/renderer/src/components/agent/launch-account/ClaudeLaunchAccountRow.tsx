@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
+import { claudeAccountRepoForWorkspace } from '../../../../../shared/agent-accounts/claude/claude-account-workspace-repo'
 import type { ClaudeRateLimitAccountsState } from '../../../../../shared/agent-accounts/managed-account-types'
 import {
   getRepoExecutionHostId,
@@ -12,7 +13,7 @@ import type {
 } from '../../../../../shared/agent-launch/picker/agent-launch-picker'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select'
 
-/** Repo id; set only by launchers that pass `draft.claudeAccount` on, other pickers never show the row. */
+/** Repo id or `folder:<id>`; set only by launchers that pass `draft.claudeAccount` on, other pickers never show the row. */
 export const ClaudeLaunchAccountScope = createContext<string | null>(null)
 
 export type ClaudeLaunchAccountPanel = {
@@ -40,10 +41,23 @@ export function ClaudeLaunchAccountRow({
     }
   }
   const t = useTranslate()
-  const repoId = useContext(ClaudeLaunchAccountScope)
-  const repo = useAppStoreKey('repos', (repos) => repos.find((entry) => entry.id === repoId))
-  const local = repo !== undefined && getRepoExecutionHostId(repo) === LOCAL_EXECUTION_HOST_ID
-  const shown = entry.agent === 'claude' && local
+  const scope = useContext(ClaudeLaunchAccountScope)
+  const repo = useAppStoreFields(['repos', 'folderWorkspaces', 'projectHostSetups'], (state) =>
+    claudeAccountRepoForWorkspace(scope ?? undefined, {
+      repos: state.repos,
+      folderWorkspace: (id) => state.folderWorkspaces.find((folder) => folder.id === id),
+      projectHostSetups: state.projectHostSetups,
+      isLocal: (candidate) => getRepoExecutionHostId(candidate) === LOCAL_EXECUTION_HOST_ID
+    })
+  )
+  // A local folder workspace without an owning project follows the global account.
+  const projectlessFolder = useAppStoreKey('folderWorkspaces', (folders) => {
+    const folder = scope?.startsWith('folder:')
+      ? folders.find((candidate) => `folder:${candidate.id}` === scope)
+      : undefined
+    return folder !== undefined && getRepoExecutionHostId(folder) === LOCAL_EXECUTION_HOST_ID
+  })
+  const shown = entry.agent === 'claude' && (repo !== undefined || projectlessFolder)
   const [state, setState] = useState<ClaudeRateLimitAccountsState | null>(null)
   useEffect(() => {
     if (!shown) {
@@ -68,10 +82,9 @@ export function ClaudeLaunchAccountRow({
   }
   const systemDefault = t('agentPicker.claudeAccount.systemDefault', 'System default')
   const binding = repo?.claudeAccount
+  const globalName = nameOf(state.activeAccountId) ?? systemDefault
   const projectName = !binding
-    ? t('agentPicker.claudeAccount.global', 'global: {{name}}', {
-        name: nameOf(state.activeAccountId) ?? systemDefault
-      })
+    ? t('agentPicker.claudeAccount.global', 'global: {{name}}', { name: globalName })
     : binding.kind === 'system-default'
       ? systemDefault
       : (nameOf(binding.accountId) ?? t('agentPicker.claudeAccount.removed', 'removed account'))
@@ -89,9 +102,17 @@ export function ClaudeLaunchAccountRow({
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={PROJECT_VALUE}>
-            {t('agentPicker.claudeAccount.project', 'Project default ({{name}})', {
-              name: projectName
-            })}
+            {repo
+              ? t('agentPicker.claudeAccount.project', 'Project default ({{name}})', {
+                  name: projectName
+                })
+              : t(
+                  'agentPicker.claudeAccount.folderGlobal',
+                  'Follows the global account ({{name}})',
+                  {
+                    name: globalName
+                  }
+                )}
           </SelectItem>
           <SelectItem value={SYSTEM_DEFAULT_PIN}>{systemDefault}</SelectItem>
           {accounts.map((account) => (

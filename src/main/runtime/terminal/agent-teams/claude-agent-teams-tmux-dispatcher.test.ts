@@ -7,23 +7,26 @@ const PRINT_ARGS = ['/bin/sh', '-c', 'printf "<%s>\\n" "$@"', 'teammate']
 const SPECIAL_ARGS = ['two words', '', "single'quote", 'back\\slash']
 const EXPECTED_OUTPUT = "<two words>\n<>\n<single'quote>\n<back\\slash>\n"
 
-function createTeamHarness() {
+function createTeamHarness(leaderPin?: { kind: 'account'; accountId: string }) {
   const service = new ClaudeAgentTeamsService()
   const team = service.createLaunchEnv({
     leaderHandle: 'leader',
     baseEnv: {},
     shimDir: '/shim',
-    shimBin: null
+    shimBin: null,
+    leaderPin
   })
   const commands: (string | undefined)[] = []
+  const pins: (string | undefined)[] = []
   let nextHandle = 0
   const unexpectedTerminalCall = (): never => {
     throw new Error('unexpected terminal operation')
   }
   const api: AgentTeamsTerminalApi = {
     allocateTerminalHandle: () => `teammate-${++nextHandle}`,
-    async splitTerminal(_handle, { command, preAllocatedHandle }) {
+    async splitTerminal(_handle, { command, env, preAllocatedHandle }) {
       commands.push(command)
+      pins.push(env?.ORCA_CLAUDE_ACCOUNT_PIN)
       if (!preAllocatedHandle) {
         throw new Error('expected a preallocated teammate handle')
       }
@@ -37,7 +40,7 @@ function createTeamHarness() {
   }
   const tmux = (argv: string[]) =>
     service.handleTmuxCompat({ ...team, envPane: team.leaderPane, argv }, api)
-  return { tmux, commands }
+  return { tmux, commands, pins }
 }
 
 function runShell(command: string | undefined): string {
@@ -75,5 +78,13 @@ describe.skipIf(process.platform === 'win32')('tmux pane commands', () => {
     expect(respawn.exitCode).toBe(0)
     expect(commands).toHaveLength(2)
     expect(runShell(commands[1])).toBe(EXPECTED_OUTPUT)
+  })
+
+  it("runs every teammate split and respawn on the leader's pinned account", async () => {
+    const { tmux, pins } = createTeamHarness({ kind: 'account', accountId: 'acct-a' })
+    const placeholder = await tmux(['split-window', '-P', '-F', '#{pane_id}', 'cat'])
+    await tmux(['respawn-pane', '-k', '-t', placeholder.stdout.trim(), '--', 'true'])
+
+    expect(pins).toEqual(['acct-a', 'acct-a'])
   })
 })

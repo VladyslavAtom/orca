@@ -111,7 +111,11 @@ export function registerFilesystemGitCommitGenerationHandlers(
           const localEnv = await prepareLocalCommitMessageAgentEnv(
             resolvedSettings.params.agentId,
             commitMessageAgentEnv,
-            { ...getLocalAgentRuntimeTarget(gitOptions), projectPath: worktreePath }
+            {
+              ...getLocalAgentRuntimeTarget(gitOptions),
+              projectPath: worktreePath,
+              workspaceId: args.worktreeId
+            }
           )
           if (!localEnv.ok) {
             return {

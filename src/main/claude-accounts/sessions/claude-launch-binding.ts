@@ -9,7 +9,10 @@ import {
   claudeConfigFolderKey,
   claudeTranscriptConfigDir
 } from '../../../shared/agent-accounts/claude/claude-pane-account-folder'
-import { getRepoIdFromWorktreeId } from '../../../shared/worktree/id'
+import {
+  claudeAccountWorkspaceOwner,
+  type ClaudeWorkspaceCatalog
+} from '../../../shared/agent-accounts/claude/claude-account-workspace-repo'
 import { makePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
 import { getPtyIdForPaneKey } from '../../ipc/pty/pane/key-state'
 import { getStoredRepoExecutionHostId } from '../../workspaces/execution-host/repo-execution-host'
@@ -42,6 +45,8 @@ export type ResolvedClaudeLaunch = {
 
 type Source = {
   getRepos: () => readonly Repo[]
+  getFolderWorkspace: ClaudeWorkspaceCatalog<Repo>['folderWorkspace']
+  getProjectHostSetups: () => ClaudeWorkspaceCatalog<Repo>['projectHostSetups']
   getSettings: () => Pick<
     GlobalSettings,
     'claudeManagedAccounts' | 'activeClaudeManagedAccountId' | 'managedAccountDisplayNames'
@@ -54,7 +59,7 @@ let source: Source | null = null
 
 /** Desktop and serve hosts install the project store and the records file once at startup. */
 export function installClaudeLaunchBindingSource(
-  store: Pick<Source, 'getRepos' | 'getSettings'>,
+  store: Pick<Source, 'getRepos' | 'getSettings' | 'getFolderWorkspace' | 'getProjectHostSetups'>,
   dataRoot: string
 ): ClaudeSessionAccountRecords {
   const records = new ClaudeSessionAccountRecords(
@@ -65,6 +70,8 @@ export function installClaudeLaunchBindingSource(
   // Store's methods live on its prototype, so spreading it would drop them.
   source = {
     getRepos: () => store.getRepos(),
+    getFolderWorkspace: (id) => store.getFolderWorkspace(id),
+    getProjectHostSetups: () => store.getProjectHostSetups(),
     getSettings: () => store.getSettings(),
     records,
     dataRoot
@@ -89,17 +96,36 @@ export function claudePaneKey(tabId: unknown, leafId: unknown): string | undefin
   }
 }
 
-function localProjectRepo(worktreeId: string | undefined): Repo | undefined {
-  if (!source || !worktreeId) {
+function workspaceOwner(worktreeId: string | undefined): Repo | 'ambiguous' | undefined {
+  const current = source
+  if (!current) {
     return undefined
   }
-  const repoId = getRepoIdFromWorktreeId(worktreeId)
-  return source
-    .getRepos()
-    .find((entry) => entry.id === repoId && getStoredRepoExecutionHostId(entry) === 'local')
+  return claudeAccountWorkspaceOwner(worktreeId, {
+    repos: current.getRepos(),
+    folderWorkspace: (id) => current.getFolderWorkspace(id),
+    projectHostSetups: current.getProjectHostSetups(),
+    isLocal: (repo) => getStoredRepoExecutionHostId(repo) === 'local'
+  })
 }
 
-/** The project binding of a worktree, folder workspace or task folder: its own repo's setting. */
+function localProjectRepo(worktreeId: string | undefined): Repo | undefined {
+  const owner = workspaceOwner(worktreeId)
+  return owner === 'ambiguous' ? undefined : owner
+}
+
+/** Background work for a workspace: its project's binding (null: global); 'ambiguous' when a
+ *  project folder has no single anchor repo; undefined when the id names no local project. */
+export function claudeWorkspaceProjectBinding(
+  workspaceId: string | undefined
+): ClaudeAccountBinding | null | 'ambiguous' | undefined {
+  const owner = workspaceOwner(workspaceId)
+  return owner === 'ambiguous' || owner === undefined
+    ? owner
+    : normalizeClaudeAccountBinding(owner.claudeAccount)
+}
+
+/** The project binding of a worktree, folder workspace or task folder (anchor repo's setting). */
 export function projectClaudeBinding(worktreeId: string | undefined): ClaudeAccountBinding | null {
   return normalizeClaudeAccountBinding(localProjectRepo(worktreeId)?.claudeAccount)
 }

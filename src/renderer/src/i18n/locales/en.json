@@ -30233,6 +30233,7 @@
       "removed": "removed account",
       "label": "Account",
       "project": "Project default ({{name}})",
+      "folderGlobal": "Follows the global account ({{name}})",
       "localOnly": "A Claude account picked for one session applies only to sessions on this computer."
     }
   },

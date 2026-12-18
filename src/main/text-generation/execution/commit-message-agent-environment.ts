@@ -1,5 +1,7 @@
-import { resolveProjectRepoForPath } from '../../github/accounts/github-project-account'
+import { resolveProjectReposForPath } from '../../github/accounts/github-project-account'
+import { claudeWorkspaceProjectBinding } from '../../claude-accounts/sessions/claude-launch-binding'
 import {
+  claudeAccountBindingsEqual,
   normalizeClaudeAccountBinding,
   type ClaudeAccountBinding
 } from '../../../shared/agent-accounts/claude/claude-account-binding'
@@ -33,6 +35,8 @@ export type CommitMessageAgentRuntimeTarget = {
   wslDistro?: string | null
   /** The checkout the text is for; a host Claude run uses its project's Claude account. */
   projectPath?: string
+  /** The workspace the text is for; wins over the path, which cannot name folder workspaces. */
+  workspaceId?: string
 }
 
 function cloneProcessEnv(): Record<string, string> {
@@ -168,14 +172,13 @@ export async function prepareLocalCommitMessageAgentEnv(
     }
 
     if (agentId === 'claude' && resolvers.prepareForClaudeLaunch) {
-      const project =
-        target.runtime !== 'wsl' && target.projectPath
-          ? resolveProjectRepoForPath({ repoPath: target.projectPath })
-          : null
-      const preparation = await resolvers.prepareForClaudeLaunch(
-        target,
-        normalizeClaudeAccountBinding(project?.claudeAccount)
-      )
+      const binding = target.runtime === 'wsl' ? null : claudeGenerationBinding(target)
+      if (binding === 'ambiguous') {
+        // Project work must not silently run on the global account.
+        console.warn('[commit-message] Skipped Claude generation: the project account is ambiguous')
+        return { ok: false, ...textGenerationFailure('agentAccountPrepareFailed') }
+      }
+      const preparation = await resolvers.prepareForClaudeLaunch(target, binding)
       const env = applyClaudeEnvPatch({ ...base }, preparation.envPatch)
       return { ok: true, env }
     }
@@ -185,4 +188,20 @@ export async function prepareLocalCommitMessageAgentEnv(
   }
 
   return hostBase || agentId === 'claude' ? { ok: true, env: base } : { ok: true }
+}
+
+function claudeGenerationBinding(
+  target: CommitMessageAgentRuntimeTarget
+): ClaudeAccountBinding | null | 'ambiguous' {
+  const workspace = claudeWorkspaceProjectBinding(target.workspaceId)
+  if (workspace !== undefined) {
+    return workspace
+  }
+  const owners = target.projectPath
+    ? resolveProjectReposForPath({ repoPath: target.projectPath })
+    : []
+  const bindings = owners.map((repo) => normalizeClaudeAccountBinding(repo.claudeAccount))
+  return bindings.every((binding) => claudeAccountBindingsEqual(binding, bindings[0]))
+    ? (bindings[0] ?? null)
+    : 'ambiguous'
 }
