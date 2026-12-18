@@ -162,9 +162,10 @@ const TabBarNewTabMenuBody = React.memo(function TabBarNewTabMenuBody({
 
   const botOffers = bot ? botHomeOffers(bot, agentMenu, sharedBot) : null
   const workspaceTabs = botOffers?.workspaceTabs ?? 'all'
+  const accountRepoId = getRepoIdFromWorktreeId(worktreeId)
 
   return (
-    <ClaudeLaunchAccountScope.Provider value={getRepoIdFromWorktreeId(worktreeId)}>
+    <ClaudeLaunchAccountScope.Provider value={accountRepoId}>
       {!terminalOnly && onOpenEntry ? (
         <>
           <TabBarAgentPickerEntry
