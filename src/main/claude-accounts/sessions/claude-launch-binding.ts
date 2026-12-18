@@ -52,7 +52,13 @@ export function installClaudeLaunchBindingSource(
   dataRoot: string
 ): ClaudeSessionAccountRecords {
   const records = new ClaudeSessionAccountRecords(join(dataRoot, 'claude-session-accounts.json'))
-  source = { ...store, records, dataRoot }
+  // Store's methods live on its prototype, so spreading it would drop them.
+  source = {
+    getRepos: () => store.getRepos(),
+    getSettings: () => store.getSettings(),
+    records,
+    dataRoot
+  }
   return records
 }
 
