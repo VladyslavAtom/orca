@@ -18,6 +18,7 @@ import {
   getTaskEligibleRepos
 } from '../../../../../shared/work-items/task-repo-selection'
 import { stripRepoQualifiers } from '../../../../../shared/work-items/task-query'
+import { withActiveProjectTaskScope } from './task-page-active-project'
 import { getTaskPageRepoSourceContext } from '@/lib/work-items/task-repo-source-context'
 import { getGitHubLandingQuery } from '../../../../../shared/work-items/task-github-search'
 
@@ -48,6 +49,7 @@ export function createUiTaskActions(set: UISliceSet, get: UISliceGet): Partial<U
         routeAppViewToMainWindow({ view: 'tasks' })
         return
       }
+      data = withActiveProjectTaskScope(data, get())
       if (options.recordTasksInteraction !== false) {
         const wasTasksPreviouslyInteracted = hasFeatureInteraction(
           get().featureInteractions,

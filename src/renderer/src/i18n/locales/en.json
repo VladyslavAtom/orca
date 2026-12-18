@@ -3395,6 +3395,13 @@
       "keyboardShortcuts": "Keyboard shortcuts",
       "privacySecurity": "Privacy & security",
       "usageAccounts": "Usage & accounts"
+    },
+    "tasks": {
+      "openToActiveProject": {
+        "title": "Open Tasks on the active project",
+        "description": "Tasks opens filtered to the project of the workspace you are in. Your saved project selection stays as it is and applies when no project is active.",
+        "keyword": "filter project"
+      }
     }
   },
   "menu": {
