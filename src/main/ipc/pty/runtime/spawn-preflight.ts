@@ -2,6 +2,7 @@ import { withClaudeProfileTerminalEnv } from '../../../claude-accounts/profiles/
 import {
   claudeSpawnRoute,
   recordClaudeSpawn,
+  claudeSpawnAccount,
   resolveClaudeSpawnBinding,
   withClaudeAccountNotice,
   withPaneClaudeRoute
@@ -131,6 +132,7 @@ export async function prepareRuntimePtySpawn(
   const claudeAuth = ctx.claudeAuth
   const claudeTarget = ctx.codexSelectionTarget
   ctx.commitClaudeSpawn = (ptyId) => recordClaudeSpawn(claudeSpawn, claudeAuth, claudeTarget, ptyId)
+  ctx.claudeSpawnAccount = claudeSpawnAccount(claudeSpawn, claudeAuth, claudeTarget)
 
   ctx.shouldPersistHostSessionBinding = args.persistHostSessionBinding === true
   if (ctx.shouldPersistHostSessionBinding) {

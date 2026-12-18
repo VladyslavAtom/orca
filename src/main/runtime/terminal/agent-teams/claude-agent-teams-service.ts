@@ -108,10 +108,17 @@ export class ClaudeAgentTeamsService {
 
   /** A lead's spawn gave its terminal the host's MCP servers after its team was made (a plain
    *  `claude --teammate-mode auto`): its teammates get the relay env they need from it too. */
-  shareLeadMcpRelayEnv(leadEnv: Readonly<Record<string, string | undefined>>): void {
+  shareLeadMcpRelayEnv(
+    leadEnv: Readonly<Record<string, string | undefined>>,
+    leaderAccount?: ClaudeAccountBinding | null
+  ): void {
     const team = this.teams.get(leadEnv.ORCA_AGENT_TEAMS_TEAM_ID ?? '')
     if (team && team.token === leadEnv.ORCA_AGENT_TEAMS_TOKEN) {
       Object.assign(team.baseEnv, teammateMcpRelayEnv(leadEnv))
+      // The account the leader's spawn really runs on, whatever its source: teammates never differ.
+      if (leaderAccount && leadEnv.TMUX_PANE === team.leaderPane) {
+        team.baseEnv[CLAUDE_ACCOUNT_PIN_ENV] = claudeAccountPinValue(leaderAccount)
+      }
     }
   }
 

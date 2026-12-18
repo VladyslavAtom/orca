@@ -3,7 +3,8 @@ import {
   CLAUDE_ACCOUNT_NOTICE_ENV,
   CLAUDE_ACCOUNT_PIN_ENV,
   claudeAccountBindingsEqual,
-  parseClaudeAccountPin
+  parseClaudeAccountPin,
+  type ClaudeAccountBinding
 } from '../../../shared/agent-accounts/claude/claude-account-binding'
 import { CLAUDE_PROFILE_POINTER_ENV } from '../../../shared/agent-accounts/claude/claude-profile-routing'
 import type { ClaudeRouteTarget } from '../profiles/routing/claude-profile-bound-routing'
@@ -16,6 +17,7 @@ import {
   claudePaneKey,
   claudeRouteProjectId,
   claudeSessionRecordsLost,
+  concreteBinding,
   isClaudeGlobalMoveStaged,
   projectClaudeBinding,
   recordClaudeLaunch,
@@ -105,6 +107,23 @@ export function withPaneClaudeRoute(
     return auth
   }
   return { ...auth, envPatch: { ...auth.envPatch, [CLAUDE_PROFILE_POINTER_ENV]: pointer } }
+}
+
+/** The account a host spawn really runs on; null: WSL, or a global launch without auth prep. */
+export function claudeSpawnAccount(
+  spawn: ClaudeSpawnBinding,
+  claudeAuth: ClaudeRuntimeAuthPreparation | null,
+  target: ClaudeAccountSelectionTarget
+): ClaudeAccountBinding | null {
+  if (target.runtime === 'wsl') {
+    return null
+  }
+  if (!claudeAuth) {
+    return spawn.resolved.binding
+  }
+  const accountId =
+    claudeAuth.provenance === 'system' ? null : (claudeAuth.readingAccount?.accountId ?? null)
+  return concreteBinding(spawn.resolved, accountId)
 }
 
 /** After a spawn really started (never a reattach): remember the account it runs on, so a

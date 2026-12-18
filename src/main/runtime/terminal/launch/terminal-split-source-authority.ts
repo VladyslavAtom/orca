@@ -1,7 +1,8 @@
 import { resolveClaudeLaunchBinding } from '../../../claude-accounts/sessions/claude-launch-binding'
 import {
   CLAUDE_ACCOUNT_PIN_ENV,
-  parseClaudeAccountPin
+  parseClaudeAccountPin,
+  type ClaudeAccountBinding
 } from '../../../../shared/agent-accounts/claude/claude-account-binding'
 import type { TerminalIdentityReadContext } from '../query/terminal-identity-read-context'
 import { OrcaRuntimeWithSplitPaneInMain } from './terminal-split-in-main'
@@ -197,8 +198,11 @@ export abstract class OrcaRuntimeWithResolveTerminalSplitSourceAuthority extends
     return { env }
   }
 
-  shareClaudeAgentTeamsLeadMcpEnv(leadEnv: Readonly<Record<string, string>>): void {
-    this.claudeAgentTeams.shareLeadMcpRelayEnv(leadEnv)
+  shareClaudeAgentTeamsLeadMcpEnv(
+    leadEnv: Readonly<Record<string, string>>,
+    leaderAccount?: ClaudeAccountBinding | null
+  ): void {
+    this.claudeAgentTeams.shareLeadMcpRelayEnv(leadEnv, leaderAccount)
   }
 
   // Why: a leader handle that never binds to a PTY (lost pane race) has no exit

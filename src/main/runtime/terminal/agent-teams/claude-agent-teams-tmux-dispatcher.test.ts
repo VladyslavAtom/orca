@@ -40,7 +40,7 @@ function createTeamHarness(leaderPin?: { kind: 'account'; accountId: string }) {
   }
   const tmux = (argv: string[]) =>
     service.handleTmuxCompat({ ...team, envPane: team.leaderPane, argv }, api)
-  return { tmux, commands, pins }
+  return { tmux, commands, pins, service, team }
 }
 
 function runShell(command: string | undefined): string {
@@ -86,5 +86,17 @@ describe.skipIf(process.platform === 'win32')('tmux pane commands', () => {
     await tmux(['respawn-pane', '-k', '-t', placeholder.stdout.trim(), '--', 'true'])
 
     expect(pins).toEqual(['acct-a', 'acct-a'])
+  })
+
+  it("gives teammates the leader spawn's concrete account, whatever its source", async () => {
+    const { tmux, pins, service, team } = createTeamHarness()
+    service.shareLeadMcpRelayEnv(
+      { ...team.env, TMUX_PANE: '%9' },
+      { kind: 'account', accountId: 'x' }
+    )
+    service.shareLeadMcpRelayEnv(team.env, { kind: 'system-default' })
+    await tmux(['split-window', '-P', '-F', '#{pane_id}', 'cat'])
+
+    expect(pins).toEqual(['system-default'])
   })
 })

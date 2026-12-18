@@ -2,6 +2,7 @@ import { withClaudeProfileTerminalEnv } from '../../../claude-accounts/profiles/
 import {
   claudeSpawnRoute,
   recordClaudeSpawn,
+  claudeSpawnAccount,
   resolveClaudeSpawnBinding,
   withClaudeAccountNotice,
   withPaneClaudeRoute
@@ -141,5 +142,6 @@ export async function preparePtyIpcSpawnPreflight(ctx: PtyIpcSpawnState): Promis
   const claudeAuth = ctx.claudeAuth
   const claudeTarget = ctx.codexSelectionTarget
   ctx.commitClaudeSpawn = (ptyId) => recordClaudeSpawn(claudeSpawn, claudeAuth, claudeTarget, ptyId)
+  ctx.claudeSpawnAccount = claudeSpawnAccount(claudeSpawn, claudeAuth, claudeTarget)
   ctx.spawnTiming.mark('auth')
 }
