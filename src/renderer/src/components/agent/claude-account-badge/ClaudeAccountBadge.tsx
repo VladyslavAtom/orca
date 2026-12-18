@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
 import { cn } from '@/lib/class-names'
 import type { ClaudeAccountBinding } from '../../../../../shared/agent-accounts/claude/claude-account-binding'
 import {
@@ -11,6 +11,8 @@ import {
 } from '../../../../../shared/execution-host/execution-host'
 import type { Repo } from '../../../../../shared/repository/repo-types'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { getRepoIdFromWorktreeId } from '../../../../../shared/worktree/id'
+import { ClaudeComposerChatContext } from './claude-composer-chat'
 import { useClaudeAccountBadges } from './claude-account-badge-state'
 
 // One class per color slot (CLAUDE_ACCOUNT_BADGE_COLORS).
@@ -88,6 +90,15 @@ export function ClaudeProjectAccountBadge({ repo }: { repo: Repo }): React.JSX.E
   return <ClaudeAccountBadge accountId={binding.kind === 'account' ? binding.accountId : null} />
 }
 
+/** Changes when the project's own account does, so a badge asks again. */
+function useProjectBindingKey(worktreeId: string | undefined): string | null {
+  return useAppStoreKey('repos', (repos) => {
+    const repoId = worktreeId && getRepoIdFromWorktreeId(worktreeId)
+    const binding = repos.find((repo) => repo.id === repoId)?.claudeAccount
+    return binding ? claudeAccountBadgeKey(binding) : null
+  })
+}
+
 /** The account a Claude tab really runs on: a chat's, or that of a terminal's active pane. */
 export function ClaudeTabAccountBadge({
   tabId,
@@ -103,7 +114,8 @@ export function ClaudeTabAccountBadge({
   /** Claude reports its account with its activity, so a change of it asks again. */
   activity: string
 }): React.JSX.Element | null {
-  const { badges } = useClaudeAccountBadges()
+  const { badges, activeAccountId } = useClaudeAccountBadges()
+  const projectBinding = useProjectBindingKey(worktreeId)
   const shown = badges.size > 0
   const leafId = useAppStoreKey(
     'terminalLayoutsByTabId',
@@ -128,7 +140,55 @@ export function ClaudeTabAccountBadge({
     return () => {
       closed = true
     }
-  }, [shown, tabId, chatSessionId, worktreeId, leafId, ptyId, activity, reportedSession])
+  }, [
+    shown,
+    tabId,
+    chatSessionId,
+    worktreeId,
+    leafId,
+    ptyId,
+    activity,
+    reportedSession,
+    projectBinding,
+    activeAccountId
+  ])
   const badge = binding ? badges.get(claudeAccountBadgeKey(binding)) : undefined
   return badge ? <ClaudeAccountBadgeMark badge={badge} className="mr-1" /> : null
+}
+
+/** The account a chat's next message runs on, beside its model. */
+export function ClaudeComposerAccountBadge({
+  agent,
+  isWorking
+}: {
+  agent: string | undefined
+  isWorking: boolean
+}): React.JSX.Element | null {
+  const chat = useContext(ClaudeComposerChatContext)
+  const { badges, activeAccountId } = useClaudeAccountBadges()
+  const projectBinding = useProjectBindingKey(chat?.worktreeId)
+  const [binding, setBinding] = useState<ClaudeAccountBinding | null>(null)
+  const shown = agent === 'claude' && chat !== null && badges.size > 0
+  useEffect(() => {
+    if (!shown || !chat) {
+      return
+    }
+    let closed = false
+    void window.api.claudeAccounts
+      .sessionAccount?.({
+        tabId: '',
+        chatSessionId: chat.sessionId,
+        worktreeId: chat.worktreeId,
+        next: true
+      })
+      .then(
+        (account) => !closed && setBinding(account),
+        () => undefined
+      )
+    return () => {
+      closed = true
+    }
+  }, [shown, chat, activeAccountId, projectBinding, isWorking])
+  const badge = shown && binding ? badges.get(claudeAccountBadgeKey(binding)) : undefined
+  return badge ? <ClaudeAccountBadgeMark badge={badge} /> : null
 }

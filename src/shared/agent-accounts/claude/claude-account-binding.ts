@@ -62,4 +62,6 @@ export type ClaudeTabAccountQuery = {
   leafId?: string
   worktreeId: string
   chatSessionId?: string
+  /** The account a chat's next message starts on, not the one it last ran on. */
+  next?: boolean
 }

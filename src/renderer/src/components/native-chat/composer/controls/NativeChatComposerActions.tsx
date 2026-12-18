@@ -17,6 +17,7 @@ import {
   NativeChatComposerToolbar,
   type NativeChatComposerControl
 } from './NativeChatComposerToolbar'
+import { ClaudeComposerAccountBadge } from '@/components/agent/claude-account-badge/ClaudeAccountBadge'
 import { NativeChatSessionOptionPickers } from '../../session/options/controls/NativeChatSessionOptionPickers'
 import type { NativeChatHarnessSwitchControl } from '../../session/options/structured/use-native-chat-harness-switch'
 import { NativeChatComposerPermissionPicker } from '../../session/options/controls/NativeChatPermissionModePicker'
@@ -278,15 +279,21 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
     {
       id: 'model',
       content: (
-        <NativeChatSessionOptionPickers
-          surface={sessionOptionsSurface}
-          snapshot={sessionOptionsSnapshot}
-          isWorking={isWorking}
-          pickerRequest={sessionOptionsPickerRequest}
-          harnessSwitch={harnessSwitch}
-          {...(agent ? { agent } : {})}
-          focusComposer={focusComposer}
-        />
+        <span className="inline-flex items-center gap-1">
+          <ClaudeComposerAccountBadge
+            agent={harnessSwitch?.pendingSwitch?.agent ?? agent}
+            isWorking={isWorking}
+          />
+          <NativeChatSessionOptionPickers
+            surface={sessionOptionsSurface}
+            snapshot={sessionOptionsSnapshot}
+            isWorking={isWorking}
+            pickerRequest={sessionOptionsPickerRequest}
+            harnessSwitch={harnessSwitch}
+            {...(agent ? { agent } : {})}
+            focusComposer={focusComposer}
+          />
+        </span>
       )
     },
     ...(contextUsage

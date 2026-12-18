@@ -6,6 +6,7 @@ import {
   LOCAL_EXECUTION_HOST_ID,
   parseExecutionHostId
 } from '../../../shared/execution-host/execution-host'
+import { isFloatingWorkspaceId } from '../../../shared/workspace/identity/floating-workspace-worktree'
 import { getPtyIdForPaneKey } from '../../ipc/pty/pane/key-state'
 import {
   getClaudeGlobalSelection,
@@ -75,7 +76,10 @@ export function linkClaudeConversations(
   current.records.linkConversations(owned)
 }
 
-function isLocalWorkspace(worktreeId: string): boolean {
+export function isLocalClaudeWorkspace(worktreeId: string): boolean {
+  if (isFloatingWorkspaceId(worktreeId)) {
+    return true
+  }
   if (!worktreeId.startsWith('folder:')) {
     return localProjectRepo(worktreeId) !== undefined
   }
@@ -101,7 +105,7 @@ export function claudePaneAccount(
   const pane = paneKey ? records?.pane(paneKey) : undefined
   // After an app restart a pane is not attached yet: its last recorded PTY is still the one.
   const ptyId = paneKey && (ptyIdForPane(paneKey) ?? pane?.ptyId)
-  if (!records || !ptyId || !isLocalWorkspace(worktreeId)) {
+  if (!records || !ptyId || !isLocalClaudeWorkspace(worktreeId)) {
     return null
   }
   const observed = observedClaudePaneAccount(paneKey, ptyId)

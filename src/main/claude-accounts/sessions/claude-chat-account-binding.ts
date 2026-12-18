@@ -3,10 +3,12 @@ import { getClaudeProfileRouter } from '../profiles/routing/claude-profile-insta
 import { boundClaudeHome } from '../profiles/routing/claude-profile-bound-routing'
 import {
   concreteBinding,
+  getClaudeGlobalSelection,
   getClaudeSessionAccountRecords,
   projectClaudeBinding,
   type ResolvedClaudeLaunch
 } from './claude-launch-binding'
+import { isLocalClaudeWorkspace } from './claude-pane-account'
 import type {
   ClaudeSessionAccountRecord,
   ClaudeSessionAccountSource
@@ -146,9 +148,25 @@ export function claudeChatOwnAccountHome(
   return router && binding ? boundClaudeHome(router, binding, purpose) : null
 }
 
-/** The account a chat last launched on, for display; null before that, and for WSL or remote chats. */
-export function claudeChatAccount(chatSessionId: string): ClaudeAccountBinding | null {
-  return getClaudeSessionAccountRecords()?.chat(chatSessionId)?.binding ?? null
+/** A local chat's account, for display: `next` is the one its next message starts on, which a global
+ *  switch can change; otherwise the one it last launched on, or will first launch on. null: unknown. */
+export function claudeChatAccount(
+  chatSessionId: string,
+  worktreeId: string,
+  next: boolean
+): ClaudeAccountBinding | null {
+  const record = getClaudeSessionAccountRecords()?.chat(chatSessionId)
+  if (record && !next) {
+    return record.binding
+  }
+  // A chat in WSL never gets a record, and only Windows has those.
+  if (!record && (process.platform === 'win32' || !isLocalClaudeWorkspace(worktreeId))) {
+    return null
+  }
+  return concreteBinding(
+    resolveClaudeChatBinding(chatSessionId, worktreeId),
+    getClaudeGlobalSelection()
+  )
 }
 
 /** A chat on a pin or its project neither follows nor triggers an automatic global switch. */

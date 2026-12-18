@@ -32,7 +32,7 @@ export function registerClaudeAccountIpcHandlers(
   )
   ipc.handle('claudeAccounts:sessionAccount', (_event, query: ClaudeTabAccountQuery) =>
     query.chatSessionId
-      ? claudeChatAccount(query.chatSessionId)
+      ? claudeChatAccount(query.chatSessionId, query.worktreeId, query.next === true)
       : claudePaneAccount(claudePaneKey(query.tabId, query.leafId), query.worktreeId)
   )
   ipc.handle(
