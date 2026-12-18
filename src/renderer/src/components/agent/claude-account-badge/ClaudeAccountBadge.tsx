@@ -105,11 +105,15 @@ export function ClaudeTabAccountBadge({
 }): React.JSX.Element | null {
   const { badges } = useClaudeAccountBadges()
   const shown = badges.size > 0
-  const [binding, setBinding] = useState<ClaudeAccountBinding | null>(null)
   const leafId = useAppStoreKey(
     'terminalLayoutsByTabId',
     (layouts) => layouts[tabId]?.activeLeafId ?? undefined
   )
+  // A pane's Claude names its session and its account in the same report.
+  const reportedSession = useAppStoreKey('agentStatusByPaneKey', (statuses) =>
+    leafId ? statuses.get(`${tabId}:${leafId}`)?.providerSession?.id : undefined
+  )
+  const [binding, setBinding] = useState<ClaudeAccountBinding | null>(null)
   useEffect(() => {
     if (!shown) {
       return
@@ -124,7 +128,7 @@ export function ClaudeTabAccountBadge({
     return () => {
       closed = true
     }
-  }, [shown, tabId, chatSessionId, worktreeId, leafId, ptyId, activity])
+  }, [shown, tabId, chatSessionId, worktreeId, leafId, ptyId, activity, reportedSession])
   const badge = binding ? badges.get(claudeAccountBadgeKey(binding)) : undefined
   return badge ? <ClaudeAccountBadgeMark badge={badge} className="mr-1" /> : null
 }
