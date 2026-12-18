@@ -26864,6 +26864,19 @@
       "web": {
         "pairFromTerminal": "To pair a phone with this server, open a terminal and run `orca pair --mobile`."
       }
+    },
+    "RepositoryClaudeAccountSection": {
+      "title": "Claude account",
+      "description": "Claude Code terminals, chats and background tasks in this project use this account. Running sessions keep the account they started with.",
+      "keywordAccount": "claude account",
+      "keywordLogin": "login",
+      "keywordSubscription": "subscription",
+      "saveFailed": "Could not save the Claude account.",
+      "selectLabel": "Account",
+      "followGlobal": "Follow the global account",
+      "systemDefault": "System default",
+      "removedAccount": "Removed account",
+      "removedHint": "This account is no longer in Orca, so Claude launches in this project are refused. Choose another account."
     }
   },
   "dashboardPopout": {

@@ -28,6 +28,7 @@ import { RepositoryAgentTrustSection } from '../RepositoryAgentTrustSection'
 import { RepositoryBrowserProfileSection } from '../RepositoryBrowserProfileSection'
 import { RepositoryMcpSection } from '../mcp/RepositoryMcpSection'
 import { RepositoryForkSyncSection } from '../source-control/RepositoryForkSyncSection'
+import { RepositoryClaudeAccountSection } from '../RepositoryClaudeAccountSection'
 import { RepositoryGitHubAccountSection } from '../source-control/RepositoryGitHubAccountSection'
 import { RepositorySourceControlAiSection } from '../source-control/RepositorySourceControlAiSection'
 import type { ProjectRuntimeSessionSummary } from '../runtime/repository-runtime-session-summary'
@@ -223,6 +224,11 @@ export function ProjectSettingsSubpageView(
       content = (
         <SettingsGroup title={t('settings.project.hub.agents', 'Agent trust & browser')}>
           <RepositoryAgentTrustSection repo={repo} updateRepo={updateSelectedRepo} forceVisible />
+          <RepositoryClaudeAccountSection
+            repo={repo}
+            updateRepo={updateSelectedRepo}
+            forceVisible
+          />
           <RepositoryBrowserProfileSection
             repo={repo}
             updateRepo={updateSelectedRepo}
