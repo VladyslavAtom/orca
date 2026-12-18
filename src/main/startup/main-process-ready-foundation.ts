@@ -47,7 +47,7 @@ import { createStoreNativeSettingsProjection } from '../core-desktop/native-sett
 import { followNativeSettingChanges } from './native-setting-subscriptions'
 import { updateGpuAccelerationAboutPanel } from './gpu-recovery/gpu-lifecycle'
 import { agentHookServer } from '../agent-hooks/server/agent-hook-server'
-import { linkClaudeConversations } from '../claude-accounts/sessions/claude-launch-binding'
+import { linkClaudeConversations } from '../claude-accounts/sessions/claude-pane-account'
 import { isAgentStatusHooksEnabled } from '../../shared/agent-hook-listener/configuration/agent-status-hooks-setting'
 import { reportProfileStateWriteFailure } from './profile-startup/profile-state-write-failure'
 import { reportProfileStateSaveDelay } from './profile-startup/profile-state-save-delay'

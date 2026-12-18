@@ -1,6 +1,6 @@
+import { claudePaneAccount } from '../../claude-accounts/sessions/claude-pane-account'
 import {
-  claudeTabAccount,
-  getClaudeGlobalSelection,
+  claudePaneKey,
   isClaudePanePinned
 } from '../../claude-accounts/sessions/claude-launch-binding'
 import { claudeChatAccount } from '../../claude-accounts/sessions/claude-chat-account-binding'
@@ -30,12 +30,11 @@ export function registerClaudeAccountIpcHandlers(
       ? paneKeys.filter((key): key is string => typeof key === 'string' && isClaudePanePinned(key))
       : []
   )
-  ipc.handle('claudeAccounts:sessionAccount', (_event, query: ClaudeTabAccountQuery) => {
-    const tabAccount = claudeTabAccount(query.tabId, query.worktreeId)
-    return tabAccount && query.chatSessionId
-      ? claudeChatAccount(query.chatSessionId, query.worktreeId, getClaudeGlobalSelection())
-      : tabAccount
-  })
+  ipc.handle('claudeAccounts:sessionAccount', (_event, query: ClaudeTabAccountQuery) =>
+    query.chatSessionId
+      ? claudeChatAccount(query.chatSessionId)
+      : claudePaneAccount(claudePaneKey(query.tabId, query.leafId), query.worktreeId)
+  )
   ipc.handle(
     'claudeAccounts:add',
     (_event, args?: ClaudeAccountSelectionTarget & { copyLink?: boolean }) =>

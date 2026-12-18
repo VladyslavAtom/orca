@@ -18,6 +18,7 @@ import {
   claudeRouteProjectId,
   claudeSessionRecordsLost,
   concreteBinding,
+  hasFixedRoute,
   isClaudeGlobalMoveStaged,
   projectClaudeBinding,
   recordClaudeLaunch,
@@ -84,16 +85,15 @@ export function withClaudeAccountNotice(
 /** The pane's route: its project's when the launch follows the project (or global), so a later
  *  project change reaches typed `claude`; otherwise the launch's own account. */
 export function claudeSpawnRoute(spawn: ClaudeSpawnBinding): ClaudeRouteTarget | null {
-  const { binding, source } = spawn.resolved
-  const repoId = claudeRouteProjectId(spawn.scope.worktreeId)
-  if (
-    repoId &&
-    source !== 'pin' &&
-    claudeAccountBindingsEqual(binding, projectClaudeBinding(spawn.scope.worktreeId))
-  ) {
-    return { kind: 'project', repoId }
+  const { binding } = spawn.resolved
+  if (binding && hasFixedRoute(spawn.scope, spawn.resolved)) {
+    return { kind: 'binding', binding }
   }
-  return binding ? { kind: 'binding', binding } : null
+  const repoId = claudeRouteProjectId(spawn.scope.worktreeId)
+  // A global launch in a project that gained its own account keeps the global pointer.
+  return repoId && claudeAccountBindingsEqual(binding, projectClaudeBinding(spawn.scope.worktreeId))
+    ? { kind: 'project', repoId }
+    : null
 }
 
 /** A Claude launch reads the same route file as the pane's later typed `claude`. */

@@ -11,7 +11,6 @@ import { publishSpawnAccount } from '../../ipc/pty/spawn/spawn-account'
 import {
   getClaudeSessionAccountRecords,
   installClaudeLaunchBindingSource,
-  linkClaudeConversations,
   recordClaudeLaunch,
   resolveClaudeLaunchBinding,
   stageClaudeGlobalMove
@@ -25,6 +24,8 @@ import {
 } from './claude-chat-account-binding'
 import { recordClaudeSpawn, resolveClaudeSpawnBinding } from './claude-spawn-binding'
 import { ClaudeSessionAccountRecords } from './claude-session-account-records'
+import { claudePaneAccount, linkClaudeConversations } from './claude-pane-account'
+import { clearClaudePaneObservations } from './claude-running-account'
 import { claudeLoginIdentity } from './claude-login-identity'
 import {
   claudeBoundConversationOwnersFile,
@@ -40,7 +41,7 @@ const PROJECT_B = 'repo-1::/work/repo-1'
 
 let dataRoot: string
 let repos: Repo[]
-let folders: Pick<FolderWorkspace, 'id' | 'projectId'>[]
+let folders: Pick<FolderWorkspace, 'id' | 'projectId' | 'connectionId'>[]
 let setups: Pick<ProjectHostSetup, 'projectId' | 'repoId' | 'hostId' | 'memberId'>[]
 let active: string | null
 
@@ -91,8 +92,25 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  clearClaudePaneObservations()
   noteClaudeGlobalSwitch(0)
   rmSync(dataRoot, { recursive: true, force: true })
+})
+
+/** A hook report of a Claude that writes to the account's folder. */
+const session = (sessionId: string, accountId: string) => ({
+  paneKey: PANE_KEY,
+  sessionId,
+  agentType: 'claude',
+  transcriptPath: join(
+    dataRoot,
+    'claude-profiles',
+    accountId,
+    'home',
+    'projects',
+    'p',
+    `${sessionId}.jsonl`
+  )
 })
 
 const nextMillisecond = () => new Promise((resolve) => setTimeout(resolve, 2))
@@ -183,13 +201,13 @@ describe('terminal launches', () => {
     const ptyOf = () => 'pty-2'
     linkClaudeConversations(
       [
-        { paneKey: PANE_KEY, sessionId: 'conv-1' },
-        { paneKey: PANE_KEY, sessionId: 'conv-2', agentType: 'claude' },
-        { paneKey: PANE_KEY, sessionId: 'codex-1', agentType: 'codex' }
+        session('conv-1', 'acct-b'),
+        session('conv-2', 'acct-b'),
+        { ...session('codex-1', 'acct-b'), agentType: 'codex' }
       ],
       ptyOf
     )
-    linkClaudeConversations([{ paneKey: PANE_KEY, sessionId: 'conv-3' }], () => 'pty-old')
+    linkClaudeConversations([session('conv-3', 'acct-b')], () => 'pty-old')
     const records = reread()
     expect(records.conversation('conv-1')?.binding).toEqual(A)
     expect(records.conversation('conv-2')?.binding).toEqual(B)
@@ -197,19 +215,34 @@ describe('terminal launches', () => {
     expect(records.conversation('conv-3')).toBeUndefined()
   })
 
-  it('does not link a conversation typed after a global switch to the old launch account', () => {
-    recordClaudeLaunch({ paneKey: PANE_KEY }, global, 'acct-a', 'pty-1')
-    active = 'acct-b'
-    linkClaudeConversations([{ paneKey: PANE_KEY, sessionId: 'conv-typed' }], () => 'pty-1')
-    expect(reread().conversation('conv-typed')).toBeUndefined()
+  it('gives a conversation the account whose folder its Claude writes to', () => {
+    const scope = { worktreeId: PROJECT_B, paneKey: PANE_KEY }
+    const bind = (claudeAccount: Repo['claudeAccount']) => {
+      repos = repos.map((repo) => ({ ...repo, claudeAccount }))
+    }
+    recordClaudeLaunch(scope, resolveClaudeLaunchBinding(scope), 'acct-b', 'pty-1')
+    expect(claudePaneAccount(PANE_KEY, PROJECT_B, () => 'pty-1')).toEqual(B)
+    bind(A)
+    // Nothing reported yet: the old account and the project's are both guesses.
+    expect(claudePaneAccount(PANE_KEY, PROJECT_B, () => 'pty-1')).toBeNull()
+    linkClaudeConversations([session('typed', 'acct-a')], () => 'pty-1')
+    bind(B)
+    linkClaudeConversations([session('typed', 'acct-a')], () => 'pty-1')
+    expect(reread().conversation('typed')).toMatchObject({ binding: A, source: 'project' })
+    expect(claudePaneAccount(PANE_KEY, PROJECT_B, () => 'pty-1')).toEqual(A)
+    // The old process's report says nothing about the pane's next PTY.
+    linkClaudeConversations([session('typed', 'acct-a')], () => 'pty-2')
+    expect(claudePaneAccount(PANE_KEY, PROJECT_B, () => 'pty-2')).toBeNull()
   })
 
-  it('does not link a conversation typed after a project change to the old account', () => {
-    const scope = { worktreeId: PROJECT_B, paneKey: PANE_KEY }
-    recordClaudeLaunch(scope, resolveClaudeLaunchBinding(scope), 'acct-b', 'pty-1')
-    repos = repos.map((repo) => ({ ...repo, claudeAccount: A }))
-    linkClaudeConversations([{ paneKey: PANE_KEY, sessionId: 'conv-typed' }], () => 'pty-1')
-    expect(reread().conversation('conv-typed')).toBeUndefined()
+  it("shows a resumed conversation's account in a project on another one, never a remote folder's", () => {
+    getClaudeSessionAccountRecords()?.recordConversationOnce('conv-a', A, 'project')
+    const scope = { worktreeId: PROJECT_B, paneKey: PANE_KEY, resume: { id: 'conv-a' } }
+    recordClaudeLaunch(scope, resolveClaudeLaunchBinding(scope), 'acct-a', 'pty-1')
+    expect(claudePaneAccount(PANE_KEY, PROJECT_B, () => 'pty-1')).toEqual(A)
+    folders = [{ id: 'ssh', connectionId: 'host-1' }, { id: 'local' }]
+    expect(claudePaneAccount(PANE_KEY, 'folder:ssh', () => 'pty-1')).toBeNull()
+    expect(claudePaneAccount(PANE_KEY, 'folder:local', () => 'pty-1')).toEqual(A)
   })
 
   it('lists global conversations only for routes bound to an account', () => {
@@ -221,6 +254,8 @@ describe('terminal launches', () => {
     expect(owners(claudeBoundConversationOwnersFile(dataRoot))).toBe(
       'conv-project acct-b acct-b@example.test\n'
     )
+    records?.forgetAccount('acct-a', claudeLoginIdentity({ email: 'a@example.test' }))
+    expect(owners(claudeBoundConversationOwnersFile(dataRoot))).toContain('conv-global acct-a ')
   })
 
   it('takes over records of a removed account only for a fully known login', () => {

@@ -25,6 +25,8 @@ export type ClaudeSessionAccountRecord = {
   selection?: string | null
   /** Pane records: the workspace, whose project binding a typed `claude` follows. */
   worktreeId?: string
+  /** Pane records: the shell stays on this account instead of following its project. */
+  fixedRoute?: true
 }
 
 type RecordsFile = {
@@ -60,7 +62,8 @@ function parseRecord(value: unknown): ClaudeSessionAccountRecord | null {
     at: typeof at === 'number' ? at : 0,
     ...(typeof ptyId === 'string' ? { ptyId } : {}),
     ...(typeof selection === 'string' || selection === null ? { selection } : {}),
-    ...(typeof worktreeId === 'string' ? { worktreeId } : {})
+    ...(typeof worktreeId === 'string' ? { worktreeId } : {}),
+    ...(Reflect.get(value, 'fixedRoute') === true ? { fixedRoute: true as const } : {})
   }
 }
 
@@ -86,7 +89,10 @@ export class ClaudeSessionAccountRecords {
   constructor(
     private readonly file: string,
     private readonly now: () => number = Date.now,
-    private readonly onSave?: (conversations: RecordsFile['conversations']) => void
+    private readonly onSave?: (
+      conversations: RecordsFile['conversations'],
+      removedAccountIds: ReadonlySet<string>
+    ) => void
   ) {}
 
   private readParsed(): { parsed: object; lost: boolean } {
@@ -156,7 +162,8 @@ export class ClaudeSessionAccountRecords {
   }
 
   publishOwners(): void {
-    this.onSave?.(this.load().conversations)
+    const { conversations, removedAccounts } = this.load()
+    this.onSave?.(conversations, new Set(Object.keys(removedAccounts ?? {})))
   }
 
   /** Remembers a removed account's login so signing in to it again restores its records. */
@@ -196,13 +203,6 @@ export class ClaudeSessionAccountRecords {
 
   pane(paneKey: string): ClaudeSessionAccountRecord | undefined {
     return this.load().panes[paneKey]
-  }
-
-  latestPaneOfTab(tabId: string): ClaudeSessionAccountRecord | undefined {
-    return Object.entries(this.load().panes)
-      .filter(([key]) => key.startsWith(`${tabId}:`))
-      .map(([, record]) => record)
-      .sort((a, b) => b.at - a.at)[0]
   }
 
   conversation(sessionId: string): ClaudeSessionAccountRecord | undefined {
@@ -269,29 +269,19 @@ export class ClaudeSessionAccountRecords {
     this.save()
   }
 
-  /** A hook named a conversation in a pane: an empty entry takes the pane's launch account when
-   *  the hook comes from that launch's PTY. Never overwrites. */
+  /** Conversations first seen in a pane, with the account their Claude runs on. Never overwrites. */
   linkConversations(
-    links: readonly { paneKey: string; sessionId: string; ptyId: string | undefined }[],
-    /** False once the pane's project or the global selection moved on: a typed `claude` then reads
-     *  the new account, so the launch account proves nothing. */
-    routeUnchanged: (pane: ClaudeSessionAccountRecord) => boolean
+    links: readonly (Pick<ClaudeSessionAccountRecord, 'binding' | 'source'> & {
+      sessionId: string
+    })[]
   ): void {
     const data = this.load()
     let changed = false
-    for (const { paneKey, sessionId, ptyId } of links) {
-      const pane = data.panes[paneKey]
-      if (
-        !pane ||
-        data.conversations[sessionId] ||
-        !ptyId ||
-        pane.ptyId !== ptyId ||
-        !routeUnchanged(pane)
-      ) {
-        continue
+    for (const { sessionId, binding, source } of links) {
+      if (!data.conversations[sessionId]) {
+        data.conversations[sessionId] = { binding, source, at: this.now() }
+        changed = true
       }
-      data.conversations[sessionId] = { binding: pane.binding, source: pane.source, at: this.now() }
-      changed = true
     }
     if (changed) {
       this.save()

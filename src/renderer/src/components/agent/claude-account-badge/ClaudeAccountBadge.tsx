@@ -10,6 +10,7 @@ import {
   LOCAL_EXECUTION_HOST_ID
 } from '../../../../../shared/execution-host/execution-host'
 import type { Repo } from '../../../../../shared/repository/repo-types'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useClaudeAccountBadges } from './claude-account-badge-state'
 
 // One class per color slot (CLAUDE_ACCOUNT_BADGE_COLORS).
@@ -87,7 +88,7 @@ export function ClaudeProjectAccountBadge({ repo }: { repo: Repo }): React.JSX.E
   return <ClaudeAccountBadge accountId={binding.kind === 'account' ? binding.accountId : null} />
 }
 
-/** The account a Claude tab really runs on, as the host recorded it at launch. */
+/** The account a Claude tab really runs on: a chat's, or that of a terminal's active pane. */
 export function ClaudeTabAccountBadge({
   tabId,
   chatSessionId,
@@ -99,28 +100,31 @@ export function ClaudeTabAccountBadge({
   chatSessionId: string | undefined
   worktreeId: string
   ptyId: string | null | undefined
-  /** A chat's account can move with a launch, which its activity announces. */
+  /** Claude reports its account with its activity, so a change of it asks again. */
   activity: string
 }): React.JSX.Element | null {
   const { badges } = useClaudeAccountBadges()
   const shown = badges.size > 0
   const [binding, setBinding] = useState<ClaudeAccountBinding | null>(null)
-  const chatActivity = chatSessionId ? activity : ''
+  const leafId = useAppStoreKey(
+    'terminalLayoutsByTabId',
+    (layouts) => layouts[tabId]?.activeLeafId ?? undefined
+  )
   useEffect(() => {
     if (!shown) {
       return
     }
     let closed = false
-    void window.api.claudeAccounts.sessionAccount?.({ tabId, chatSessionId, worktreeId }).then(
-      (next) => !closed && setBinding(next),
-      () => undefined
-    )
+    void window.api.claudeAccounts
+      .sessionAccount?.({ tabId, leafId, chatSessionId, worktreeId })
+      .then(
+        (next) => !closed && setBinding(next),
+        () => undefined
+      )
     return () => {
       closed = true
     }
-    // A terminal's account is read once per process: its running `claude` keeps the account it
-    // started with when the project or the global selection changes.
-  }, [shown, tabId, chatSessionId, worktreeId, ptyId, chatActivity])
+  }, [shown, tabId, chatSessionId, worktreeId, leafId, ptyId, activity])
   const badge = binding ? badges.get(claudeAccountBadgeKey(binding)) : undefined
   return badge ? <ClaudeAccountBadgeMark badge={badge} className="mr-1" /> : null
 }

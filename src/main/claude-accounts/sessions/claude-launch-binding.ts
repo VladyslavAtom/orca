@@ -1,4 +1,4 @@
-import { join, sep } from 'node:path'
+import { join } from 'node:path'
 import type { Repo } from '../../../shared/repository/repo-types'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import {
@@ -7,18 +7,14 @@ import {
   type ClaudeAccountBinding
 } from '../../../shared/agent-accounts/claude/claude-account-binding'
 import {
-  claudeConfigFolderKey,
-  claudeTranscriptConfigDir
-} from '../../../shared/agent-accounts/claude/claude-pane-account-folder'
-import {
   claudeAccountWorkspaceOwner,
   type ClaudeWorkspaceCatalog
 } from '../../../shared/agent-accounts/claude/claude-account-workspace-repo'
 import { makePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
-import { getPtyIdForPaneKey } from '../../ipc/pty/pane/key-state'
 import { getStoredRepoExecutionHostId } from '../../workspaces/execution-host/repo-execution-host'
 import { installClaudeProjectBindingLookup } from '../profiles/routing/claude-route-paths'
 import { claudeAccountLabel, writeClaudeConversationOwners } from './claude-conversation-owners'
+import { claudeTranscriptAccount } from './claude-running-account'
 import {
   ClaudeSessionAccountRecords,
   type ClaudeSessionAccountRecord,
@@ -66,7 +62,8 @@ export function installClaudeLaunchBindingSource(
   const records = new ClaudeSessionAccountRecords(
     join(dataRoot, 'claude-session-accounts.json'),
     Date.now,
-    (conversations) => writeClaudeConversationOwners(dataRoot, conversations, store.getSettings())
+    (conversations, removed) =>
+      writeClaudeConversationOwners(dataRoot, conversations, removed, store.getSettings())
   )
   // Store's methods live on its prototype, so spreading it would drop them.
   source = {
@@ -80,6 +77,10 @@ export function installClaudeLaunchBindingSource(
   installClaudeProjectBindingLookup((repoId) => projectClaudeBinding(repoId))
   records.publishOwners()
   return records
+}
+
+export function getClaudeLaunchBindingSource(): Source | null {
+  return source
 }
 
 export function getClaudeSessionAccountRecords(): ClaudeSessionAccountRecords | null {
@@ -110,7 +111,7 @@ function workspaceOwner(worktreeId: string | undefined): Repo | 'ambiguous' | un
   })
 }
 
-function localProjectRepo(worktreeId: string | undefined): Repo | undefined {
+export function localProjectRepo(worktreeId: string | undefined): Repo | undefined {
   const owner = workspaceOwner(worktreeId)
   return owner === 'ambiguous' ? undefined : owner
 }
@@ -159,26 +160,13 @@ export function claudeAccountNoticeWanted(worktreeId: string | undefined): boole
 
 /** Legacy sessions only: transcript folders are shared between accounts, so this is a hint. */
 function transcriptBinding(transcriptPath: string | undefined): ClaudeAccountBinding | null {
-  const configDir = claudeTranscriptConfigDir(transcriptPath)
-  if (!configDir || !source) {
-    return null
-  }
-  const key = claudeConfigFolderKey(configDir)
-  const saved = source
-    .getSettings()
-    .claudeManagedAccounts.find((account) => claudeConfigFolderKey(account.managedAuthPath) === key)
-  if (saved) {
-    return { kind: 'account', accountId: saved.id }
-  }
-  // A managed folder whose account was removed: resuming it elsewhere would switch accounts.
-  const profiles = claudeConfigFolderKey(join(source.dataRoot, 'claude-profiles')) + sep
-  if (key.startsWith(profiles)) {
-    const [accountId, home] = key.slice(profiles.length).split(sep)
-    if (accountId && home === 'home') {
-      return { kind: 'account', accountId }
-    }
-  }
-  return null
+  return source
+    ? claudeTranscriptAccount(
+        transcriptPath,
+        source.dataRoot,
+        source.getSettings().claudeManagedAccounts
+      )
+    : null
 }
 
 function fromRecord(record: ClaudeSessionAccountRecord | undefined, globalMove: boolean) {
@@ -240,6 +228,16 @@ export function concreteBinding(
   )
 }
 
+/** The pane's shell keeps the launch account; otherwise it follows its project or the global one. */
+export function hasFixedRoute(scope: ClaudeLaunchScope, resolved: ResolvedClaudeLaunch): boolean {
+  return (
+    resolved.binding !== null &&
+    (resolved.source === 'pin' ||
+      claudeRouteProjectId(scope.worktreeId) === null ||
+      !claudeAccountBindingsEqual(resolved.binding, projectClaudeBinding(scope.worktreeId)))
+  )
+}
+
 /** A spawn that really started (not a reattach) in `ptyId`: remember what it runs on.
  *  `accountId` null is System default. */
 export function recordClaudeLaunch(
@@ -263,6 +261,7 @@ export function recordClaudeLaunch(
       source: resolved.source,
       ptyId,
       ...(scope.worktreeId ? { worktreeId: scope.worktreeId } : {}),
+      ...(hasFixedRoute(scope, resolved) ? { fixedRoute: true } : {}),
       ...(resolved.source === 'global' ? { selection: getClaudeGlobalSelection() } : {})
     },
     resumeId
@@ -271,47 +270,6 @@ export function recordClaudeLaunch(
 
 export function getClaudeGlobalSelection(): string | null {
   return source?.getSettings().activeClaudeManagedAccountId ?? null
-}
-
-function paneRouteUnchanged(pane: ClaudeSessionAccountRecord): boolean {
-  if (pane.source === 'pin') {
-    return true
-  }
-  const project = projectClaudeBinding(pane.worktreeId)
-  return pane.source === 'project'
-    ? claudeAccountBindingsEqual(pane.binding, project)
-    : project === null && pane.selection === getClaudeGlobalSelection()
-}
-
-/** Hook links: conversations seen in a pane get its launch account, never a new one. */
-export function linkClaudeConversations(
-  links: readonly { paneKey: string; sessionId: string; agentType?: string }[],
-  ptyIdForPane: (paneKey: string) => string | undefined = getPtyIdForPaneKey
-): void {
-  source?.records.linkConversations(
-    links
-      .filter((link) => link.agentType === undefined || link.agentType === 'claude')
-      .map((link) => ({ ...link, ptyId: ptyIdForPane(link.paneKey) })),
-    paneRouteUnchanged
-  )
-}
-
-/** The account a local terminal tab's Claude runs on, for display; null: not a local workspace. */
-export function claudeTabAccount(tabId: string, worktreeId: string): ClaudeAccountBinding | null {
-  const local = worktreeId.startsWith('folder:') || localProjectRepo(worktreeId) !== undefined
-  if (!source || !local) {
-    return null
-  }
-  const pane = source.records.latestPaneOfTab(tabId)
-  if (pane && paneRouteUnchanged(pane)) {
-    return pane.binding
-  }
-  // A typed `claude`: the route its shell reads now.
-  const accountId = getClaudeGlobalSelection()
-  return (
-    projectClaudeBinding(worktreeId) ??
-    (accountId ? { kind: 'account', accountId } : { kind: 'system-default' })
-  )
 }
 
 /** Panes the global switcher must leave on their account. */

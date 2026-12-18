@@ -146,13 +146,9 @@ export function claudeChatOwnAccountHome(
   return router && binding ? boundClaudeHome(router, binding, purpose) : null
 }
 
-/** The account a local chat runs on, for display. */
-export function claudeChatAccount(
-  chatSessionId: string,
-  worktreeId: string,
-  globalAccountId: string | null
-): ClaudeAccountBinding {
-  return concreteBinding(resolveClaudeChatBinding(chatSessionId, worktreeId), globalAccountId)
+/** The account a chat last launched on, for display; null before that, and for WSL or remote chats. */
+export function claudeChatAccount(chatSessionId: string): ClaudeAccountBinding | null {
+  return getClaudeSessionAccountRecords()?.chat(chatSessionId)?.binding ?? null
 }
 
 /** A chat on a pin or its project neither follows nor triggers an automatic global switch. */

@@ -41,14 +41,21 @@ export function writeClaudeConversationOwners(
   conversations: Readonly<
     Record<string, { binding: ClaudeAccountBinding; source: ClaudeSessionAccountSource }>
   >,
+  removedAccountIds: ReadonlySet<string>,
   settings: LabelSettings
 ): void {
+  const saved = new Set(settings.claudeManagedAccounts.map((account) => account.id))
   const owners = Object.entries(conversations)
     .filter(([id]) => /^[A-Za-z0-9-]{1,128}$/.test(id))
     .map(([id, { binding, source }]) => {
       const accountId = binding.kind === 'account' ? binding.accountId : null
       const label = claudeAccountLabel(settings, accountId)
-      return { source, line: `${id} ${accountId ?? 'system-default'} ${label}\n` }
+      // A removed account's conversation continues nowhere else, also not on the global account.
+      const gone = accountId !== null && (removedAccountIds.has(accountId) || !saved.has(accountId))
+      return {
+        bound: source !== 'global' || gone,
+        line: `${id} ${accountId ?? 'system-default'} ${label}\n`
+      }
     })
   const text = (entries: typeof owners) => entries.map(({ line }) => line).join('')
   const file = claudeConversationOwnersFile(dataRoot)
@@ -57,7 +64,7 @@ export function writeClaudeConversationOwners(
     writeFileAtomically(file, text(owners), { mode: 0o600 })
     writeFileAtomically(
       claudeBoundConversationOwnersFile(dataRoot),
-      text(owners.filter(({ source }) => source !== 'global')),
+      text(owners.filter(({ bound }) => bound)),
       { mode: 0o600 }
     )
   } catch (error) {
