@@ -240,7 +240,8 @@ export function getRepositoryPaneSearchEntries(
     }
   }
   add('worktrees', getRepositoryFormatterSearchEntry(t))
-  add('agents', parts.agentTrust, parts.claudeAccount, parts.browserProfile)
+  add('agents', parts.agentTrust, parts.browserProfile)
+  add('agent-accounts', parts.claudeAccount)
   add('general', parts.jira, parts.displayName, parts.icon)
   add('source-control', parts.github, parts.fork)
   add('hosts', parts.projectRuntime)
