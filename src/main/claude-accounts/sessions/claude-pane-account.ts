@@ -54,11 +54,11 @@ export function linkClaudeConversations(
   const accounts = current.getSettings().claudeManagedAccounts
   const owned: Parameters<ClaudeSessionAccountRecords['linkConversations']>[0][number][] = []
   for (const { paneKey, sessionId, agentType, transcriptPath } of links) {
+    const pane = current.records.pane(paneKey)
     const ptyId = ptyIdForPane(paneKey)
     if ((agentType !== undefined && agentType !== 'claude') || !transcriptPath || !ptyId) {
       continue
     }
-    const pane = current.records.pane(paneKey)
     const project = projectClaudeBinding(pane?.worktreeId)
     const binding = claudeRunningAccount(transcriptPath, current.dataRoot, accounts, [
       pane?.binding ?? null,
@@ -69,7 +69,7 @@ export function linkClaudeConversations(
       const followsProject =
         !claudeAccountBindingsEqual(binding, pane.binding) &&
         claudeAccountBindingsEqual(binding, project)
-      owned.push({ sessionId, binding, source: followsProject ? 'project' : pane.source })
+      owned.push({ paneKey, sessionId, binding, source: followsProject ? 'project' : pane.source })
     }
   }
   current.records.linkConversations(owned)
@@ -98,7 +98,9 @@ export function claudePaneAccount(
   ptyIdForPane: (paneKey: string) => string | undefined = getPtyIdForPaneKey
 ): ClaudeAccountBinding | null {
   const records = getClaudeSessionAccountRecords()
-  const ptyId = paneKey && ptyIdForPane(paneKey)
+  const pane = paneKey ? records?.pane(paneKey) : undefined
+  // After an app restart a pane is not attached yet: its last recorded PTY is still the one.
+  const ptyId = paneKey && (ptyIdForPane(paneKey) ?? pane?.ptyId)
   if (!records || !ptyId || !isLocalWorkspace(worktreeId)) {
     return null
   }
@@ -106,6 +108,8 @@ export function claudePaneAccount(
   if (observed !== undefined) {
     return observed
   }
-  const pane = records.pane(paneKey)
-  return pane?.ptyId === ptyId && paneRouteUnchanged(pane) ? pane.binding : null
+  if (pane?.ptyId !== ptyId) {
+    return null
+  }
+  return pane.reported ?? (paneRouteUnchanged(pane) ? pane.binding : null)
 }

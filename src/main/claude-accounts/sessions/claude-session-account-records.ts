@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, renameSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { writeFileAtomically } from '../../filesystem/atomic-file-publication'
 import {
+  claudeAccountBindingsEqual,
   normalizeClaudeAccountBinding,
   type ClaudeAccountBinding
 } from '../../../shared/agent-accounts/claude/claude-account-binding'
@@ -27,6 +28,8 @@ export type ClaudeSessionAccountRecord = {
   worktreeId?: string
   /** Pane records: the shell stays on this account instead of following its project. */
   fixedRoute?: true
+  /** Pane records: the account this PTY's Claude last reported, kept for the next app start. */
+  reported?: ClaudeAccountBinding
 }
 
 type RecordsFile = {
@@ -56,6 +59,7 @@ function parseRecord(value: unknown): ClaudeSessionAccountRecord | null {
   const ptyId: unknown = Reflect.get(value, 'ptyId')
   const selection: unknown = Reflect.get(value, 'selection')
   const worktreeId: unknown = Reflect.get(value, 'worktreeId')
+  const reported = normalizeClaudeAccountBinding(Reflect.get(value, 'reported'))
   return {
     binding,
     source,
@@ -63,7 +67,8 @@ function parseRecord(value: unknown): ClaudeSessionAccountRecord | null {
     ...(typeof ptyId === 'string' ? { ptyId } : {}),
     ...(typeof selection === 'string' || selection === null ? { selection } : {}),
     ...(typeof worktreeId === 'string' ? { worktreeId } : {}),
-    ...(Reflect.get(value, 'fixedRoute') === true ? { fixedRoute: true as const } : {})
+    ...(Reflect.get(value, 'fixedRoute') === true ? { fixedRoute: true as const } : {}),
+    ...(reported ? { reported } : {})
   }
 }
 
@@ -273,11 +278,17 @@ export class ClaudeSessionAccountRecords {
   linkConversations(
     links: readonly (Pick<ClaudeSessionAccountRecord, 'binding' | 'source'> & {
       sessionId: string
+      paneKey: string
     })[]
   ): void {
     const data = this.load()
     let changed = false
-    for (const { sessionId, binding, source } of links) {
+    for (const { sessionId, paneKey, binding, source } of links) {
+      const pane = data.panes[paneKey]
+      if (pane && !claudeAccountBindingsEqual(pane.reported ?? null, binding)) {
+        pane.reported = binding
+        changed = true
+      }
       if (!data.conversations[sessionId]) {
         data.conversations[sessionId] = { binding, source, at: this.now() }
         changed = true

@@ -230,6 +230,12 @@ describe('terminal launches', () => {
     linkClaudeConversations([session('typed', 'acct-a')], () => 'pty-1')
     expect(reread().conversation('typed')).toMatchObject({ binding: A, source: 'project' })
     expect(claudePaneAccount(PANE_KEY, PROJECT_B, () => 'pty-1')).toEqual(A)
+    // App restart: no report yet, and the pane is not attached again.
+    clearClaudePaneObservations()
+    installClaudeLaunchBindingSource(new FakeStore(), dataRoot)
+    expect(claudePaneAccount(PANE_KEY, PROJECT_B, () => undefined)).toEqual(A)
+    expect(claudePaneAccount(PANE_KEY, PROJECT_B, () => 'pty-1')).toEqual(A)
+    linkClaudeConversations([session('typed', 'acct-a')], () => 'pty-1')
     // The old process's report says nothing about the pane's next PTY.
     linkClaudeConversations([session('typed', 'acct-a')], () => 'pty-2')
     expect(claudePaneAccount(PANE_KEY, PROJECT_B, () => 'pty-2')).toBeNull()
