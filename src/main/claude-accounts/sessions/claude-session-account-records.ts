@@ -23,6 +23,8 @@ export type ClaudeSessionAccountRecord = {
   ptyId?: string
   /** Global pane records: the global selection at launch (null: System default). */
   selection?: string | null
+  /** Pane records: the workspace, whose project binding a typed `claude` follows. */
+  worktreeId?: string
 }
 
 type RecordsFile = {
@@ -51,12 +53,14 @@ function parseRecord(value: unknown): ClaudeSessionAccountRecord | null {
   const at: unknown = Reflect.get(value, 'at')
   const ptyId: unknown = Reflect.get(value, 'ptyId')
   const selection: unknown = Reflect.get(value, 'selection')
+  const worktreeId: unknown = Reflect.get(value, 'worktreeId')
   return {
     binding,
     source,
     at: typeof at === 'number' ? at : 0,
     ...(typeof ptyId === 'string' ? { ptyId } : {}),
-    ...(typeof selection === 'string' || selection === null ? { selection } : {})
+    ...(typeof selection === 'string' || selection === null ? { selection } : {}),
+    ...(typeof worktreeId === 'string' ? { worktreeId } : {})
   }
 }
 
@@ -262,7 +266,9 @@ export class ClaudeSessionAccountRecords {
    *  the hook comes from that launch's PTY. Never overwrites. */
   linkConversations(
     links: readonly { paneKey: string; sessionId: string; ptyId: string | undefined }[],
-    globalSelection: () => string | null
+    /** False once the pane's project or the global selection moved on: a typed `claude` then reads
+     *  the new account, so the launch account proves nothing. */
+    routeUnchanged: (pane: ClaudeSessionAccountRecord) => boolean
   ): void {
     const data = this.load()
     let changed = false
@@ -273,8 +279,7 @@ export class ClaudeSessionAccountRecords {
         data.conversations[sessionId] ||
         !ptyId ||
         pane.ptyId !== ptyId ||
-        // A typed `claude` after a global switch reads the new global pointer.
-        (pane.source === 'global' && pane.selection !== globalSelection())
+        !routeUnchanged(pane)
       ) {
         continue
       }

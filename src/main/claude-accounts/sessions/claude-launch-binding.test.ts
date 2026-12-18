@@ -9,6 +9,7 @@ import type { ClaudeManagedAccount } from '../../../shared/agent-accounts/manage
 import { CLAUDE_ACCOUNT_PIN_ENV } from '../../../shared/agent-accounts/claude/claude-account-binding'
 import { publishSpawnAccount } from '../../ipc/pty/spawn/spawn-account'
 import {
+  getClaudeSessionAccountRecords,
   installClaudeLaunchBindingSource,
   linkClaudeConversations,
   recordClaudeLaunch,
@@ -24,6 +25,11 @@ import {
 } from './claude-chat-account-binding'
 import { recordClaudeSpawn, resolveClaudeSpawnBinding } from './claude-spawn-binding'
 import { ClaudeSessionAccountRecords } from './claude-session-account-records'
+import { claudeLoginIdentity } from './claude-login-identity'
+import {
+  claudeBoundConversationOwnersFile,
+  claudeConversationOwnersFile
+} from '../profiles/routing/claude-route-paths'
 
 const TAB = 'tab-1'
 const LEAF = '11111111-1111-4111-8111-111111111111'
@@ -196,6 +202,40 @@ describe('terminal launches', () => {
     active = 'acct-b'
     linkClaudeConversations([{ paneKey: PANE_KEY, sessionId: 'conv-typed' }], () => 'pty-1')
     expect(reread().conversation('conv-typed')).toBeUndefined()
+  })
+
+  it('does not link a conversation typed after a project change to the old account', () => {
+    const scope = { worktreeId: PROJECT_B, paneKey: PANE_KEY }
+    recordClaudeLaunch(scope, resolveClaudeLaunchBinding(scope), 'acct-b', 'pty-1')
+    repos = repos.map((repo) => ({ ...repo, claudeAccount: A }))
+    linkClaudeConversations([{ paneKey: PANE_KEY, sessionId: 'conv-typed' }], () => 'pty-1')
+    expect(reread().conversation('conv-typed')).toBeUndefined()
+  })
+
+  it('lists global conversations only for routes bound to an account', () => {
+    const records = getClaudeSessionAccountRecords()
+    records?.recordConversationOnce('conv-global', A, 'global')
+    records?.recordConversationOnce('conv-project', B, 'project')
+    const owners = (file: string) => readFileSync(file, 'utf8')
+    expect(owners(claudeConversationOwnersFile(dataRoot))).toContain('conv-global acct-a ')
+    expect(owners(claudeBoundConversationOwnersFile(dataRoot))).toBe(
+      'conv-project acct-b acct-b@example.test\n'
+    )
+  })
+
+  it('takes over records of a removed account only for a fully known login', () => {
+    const records = getClaudeSessionAccountRecords()
+    const login = (organizationUuid: string | null) =>
+      claudeLoginIdentity({ email: 'x@example.test', organizationUuid })
+    records?.recordConversationOnce('conv-a', A, 'project')
+    records?.forgetAccount('acct-a', login('org-1'))
+    records?.remapAccount(login(null), 'acct-new')
+    expect(records?.conversation('conv-a')?.binding).toEqual(A)
+    records?.remapAccount(login('org-1'), 'acct-new')
+    expect(records?.conversation('conv-a')?.binding).toEqual({
+      kind: 'account',
+      accountId: 'acct-new'
+    })
   })
 
   it('rewrites the owner only when the move restart spawned', () => {

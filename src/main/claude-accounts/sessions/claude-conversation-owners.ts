@@ -7,7 +7,11 @@ import {
 } from '../../../shared/agent-accounts/managed-account-display-names'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import { writeFileAtomically } from '../../filesystem/atomic-file-publication'
-import { claudeConversationOwnersFile } from '../profiles/routing/claude-route-paths'
+import {
+  claudeBoundConversationOwnersFile,
+  claudeConversationOwnersFile
+} from '../profiles/routing/claude-route-paths'
+import type { ClaudeSessionAccountSource } from './claude-session-account-records'
 
 type LabelSettings = Pick<GlobalSettings, 'claudeManagedAccounts' | 'managedAccountDisplayNames'>
 
@@ -34,19 +38,28 @@ export function claudeAccountLabel(
  *  `claude --resume <id>` refuses a conversation that belongs to another account. */
 export function writeClaudeConversationOwners(
   dataRoot: string,
-  conversations: Readonly<Record<string, { binding: ClaudeAccountBinding }>>,
+  conversations: Readonly<
+    Record<string, { binding: ClaudeAccountBinding; source: ClaudeSessionAccountSource }>
+  >,
   settings: LabelSettings
 ): void {
-  const lines = Object.entries(conversations)
+  const owners = Object.entries(conversations)
     .filter(([id]) => /^[A-Za-z0-9-]{1,128}$/.test(id))
-    .map(([id, { binding }]) => {
+    .map(([id, { binding, source }]) => {
       const accountId = binding.kind === 'account' ? binding.accountId : null
-      return `${id} ${accountId ?? 'system-default'} ${claudeAccountLabel(settings, accountId)}\n`
+      const label = claudeAccountLabel(settings, accountId)
+      return { source, line: `${id} ${accountId ?? 'system-default'} ${label}\n` }
     })
+  const text = (entries: typeof owners) => entries.map(({ line }) => line).join('')
   const file = claudeConversationOwnersFile(dataRoot)
   try {
     mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
-    writeFileAtomically(file, lines.join(''), { mode: 0o600 })
+    writeFileAtomically(file, text(owners), { mode: 0o600 })
+    writeFileAtomically(
+      claudeBoundConversationOwnersFile(dataRoot),
+      text(owners.filter(({ source }) => source !== 'global')),
+      { mode: 0o600 }
+    )
   } catch (error) {
     console.warn('[claude-accounts] Could not write conversation owners:', error)
   }

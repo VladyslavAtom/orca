@@ -2,6 +2,7 @@ import { join, sep } from 'node:path'
 import type { Repo } from '../../../shared/repository/repo-types'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import {
+  claudeAccountBindingsEqual,
   normalizeClaudeAccountBinding,
   type ClaudeAccountBinding
 } from '../../../shared/agent-accounts/claude/claude-account-binding'
@@ -261,6 +262,7 @@ export function recordClaudeLaunch(
       binding,
       source: resolved.source,
       ptyId,
+      ...(scope.worktreeId ? { worktreeId: scope.worktreeId } : {}),
       ...(resolved.source === 'global' ? { selection: globalSelection() } : {})
     },
     resumeId
@@ -269,6 +271,16 @@ export function recordClaudeLaunch(
 
 function globalSelection(): string | null {
   return source?.getSettings().activeClaudeManagedAccountId ?? null
+}
+
+function paneRouteUnchanged(pane: ClaudeSessionAccountRecord): boolean {
+  if (pane.source === 'pin') {
+    return true
+  }
+  const project = projectClaudeBinding(pane.worktreeId)
+  return pane.source === 'project'
+    ? claudeAccountBindingsEqual(pane.binding, project)
+    : project === null && pane.selection === globalSelection()
 }
 
 /** Hook links: conversations seen in a pane get its launch account, never a new one. */
@@ -280,7 +292,7 @@ export function linkClaudeConversations(
     links
       .filter((link) => link.agentType === undefined || link.agentType === 'claude')
       .map((link) => ({ ...link, ptyId: ptyIdForPane(link.paneKey) })),
-    globalSelection
+    paneRouteUnchanged
   )
 }
 

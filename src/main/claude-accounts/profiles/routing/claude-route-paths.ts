@@ -11,6 +11,12 @@ export function claudeConversationOwnersFile(dataRoot: string): string {
   return join(claudeRoutesDir(dataRoot), 'conversation-owners')
 }
 
+/** Only pinned and project-bound conversations: a route that follows the global account lets the
+ *  user continue global conversations on the account they switched to. */
+export function claudeBoundConversationOwnersFile(dataRoot: string): string {
+  return join(claudeRoutesDir(dataRoot), 'conversation-owners-bound')
+}
+
 export function claudeRouteFile(dataRoot: string, name: string): string {
   return join(claudeRoutesDir(dataRoot), `${name}${CLAUDE_ROUTE_SUFFIX}`)
 }

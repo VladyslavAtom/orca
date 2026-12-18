@@ -22,6 +22,7 @@ import { claudeHostLaunchEnv } from './claude-account-usage-preparation'
 import { claudeAccountBindingGone, claudeProfileMissing } from './claude-profile-launch-errors'
 import { prepareClaudeProfileForLaunch } from './claude-profile-launch-preparation'
 import {
+  claudeBoundConversationOwnersFile,
   claudeConversationOwnersFile,
   claudeProjectBindingOf,
   claudeRouteFile,
@@ -111,7 +112,8 @@ function writeRoute(deps: ClaudeBoundRoutingDeps, file: string, content: () => s
 }
 
 function routeContent(deps: ClaudeBoundRoutingDeps, binding: ClaudeAccountBinding | null): string {
-  const owners = claudeConversationOwnersFile(deps.args.dataRoot)
+  const ownersFile = binding ? claudeConversationOwnersFile : claudeBoundConversationOwnersFile
+  const owners = ownersFile(deps.args.dataRoot)
   try {
     const { key, home } = resolveRoute(deps, binding)
     return `${key}\n${home ?? ''}\n${owners}\n`

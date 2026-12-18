@@ -27,9 +27,6 @@ export function sameClaudeLoginIdentity(
   left: ClaudeLoginIdentity,
   right: ClaudeLoginIdentity | undefined
 ): boolean {
-  return (
-    right !== undefined &&
-    right.email === left.email &&
-    (!left.org || !right.org || right.org === left.org)
-  )
+  // One email can hold several organizations: an unknown one on either side proves nothing.
+  return right?.email === left.email && left.org !== null && right.org === left.org
 }

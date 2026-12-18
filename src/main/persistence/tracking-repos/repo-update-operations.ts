@@ -303,15 +303,16 @@ export class RepoUpdatePersistenceOperations {
       }
     }
     Object.assign(repo, sanitizedUpdates)
-    if ('claudeAccount' in updates) {
-      // Open terminals of this project re-read their route on the next typed `claude`.
-      getClaudeProfileRouter()?.refreshRoutes()
-    }
     const preservesRoutingCatalog =
       getRepoExecutionHostId(repo) === previousExecutionHostId && repo.kind === previousKind
     this.bumpLocalWorktreeScanGeneration(repo.id)
     this.syncProjectHostSetupCompatibilityState()
     this.scheduleSave(preservesRoutingCatalog ? { preservesRoutingCatalog: true } : undefined)
+    if ('claudeAccount' in updates) {
+      // Open terminals of this project re-read their route on the next typed `claude`. Last: the
+      // project catalog the routes read is only current after the steps above.
+      getClaudeProfileRouter()?.refreshRoutes()
+    }
     return this.hydrateRepo(repo)
   }
 }
